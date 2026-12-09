@@ -146,7 +146,15 @@ footer { padding: 8px 0 10px; }
 .picker li .picker-note { margin-left: auto; color: var(--muted); font-size: 12px; white-space: nowrap; }
 .picker li.selected { background: var(--line); }
 .picker li[aria-checked="true"]::after { content: '✓'; color: var(--accent); }
-#status { color: var(--muted); }
+#status { color: var(--muted); padding: 1px 6px; border-radius: 6px; font-variant-numeric: tabular-nums; }
+#status[data-state="ready"] { cursor: default; }
+#status[data-state="ready"]:hover, #status[data-state="ready"]:focus-visible { background: var(--line); color: var(--text); }
+/* Session details shown over the cost. */
+.session-card { position: fixed; z-index: 30; width: 290px; padding: 10px 12px; display: grid; gap: 5px; font-size: 13px; color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 8px 28px #0009; user-select: text; }
+.session-card > div { display: grid; grid-template-columns: 82px 1fr; column-gap: 10px; }
+.session-card > div > span:first-child { color: var(--muted); }
+.session-card > div > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.context-bar { grid-column: 2; height: 4px; margin-top: 4px; border-radius: 2px; background: linear-gradient(to right, var(--accent) var(--used), var(--line) var(--used)); }
 .primary { background: var(--accent); color: #1f1e1d; font-weight: 700; border-color: transparent; }
 .actions { display: flex; gap: 8px; }
 @media (max-width: 700px) { .sidebar { display: none; } }

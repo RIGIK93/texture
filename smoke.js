@@ -8,7 +8,19 @@
     }
     throw Error(label + ': ' + document.querySelector('#transcript').textContent);
   };
-  await until(() => document.querySelector('#status').textContent === 'Ready', 'Pi RPC get_state never became ready');
+  await until(() => document.querySelector('#status').dataset.state === 'ready', 'Pi RPC get_state never became ready');
+  // Idle, the status shows the session's cost; hovering shows the session details.
+  await until(() => /^\$\d+\.\d{2}/.test(document.querySelector('#status').textContent), 'Status does not show the session cost: ' + document.querySelector('#status').textContent);
+  document.querySelector('#status').dispatchEvent(new MouseEvent('mouseenter'));
+  const sessionCard = document.querySelector('#session-card').textContent;
+  if (document.querySelector('#session-card').hidden || !sessionCard.includes('Cost$') || !sessionCard.includes('Messages') || !sessionCard.includes('Tokens')) throw Error('Hovering the cost did not show session info: ' + sessionCard);
+  // Moving onto the card keeps it open; leaving both hides it.
+  document.querySelector('#status').dispatchEvent(new MouseEvent('mouseleave'));
+  document.querySelector('#session-card').dispatchEvent(new MouseEvent('mouseenter'));
+  await new Promise(resolve => setTimeout(resolve, 350));
+  if (document.querySelector('#session-card').hidden) throw Error('Session info closed while the pointer was on it');
+  document.querySelector('#session-card').dispatchEvent(new MouseEvent('mouseleave'));
+  await until(() => document.querySelector('#session-card').hidden, 'Session info did not hide');
   const logo = document.querySelector('.side-top svg.mark').getBoundingClientRect();
   if (logo.width !== 22 || logo.height !== 22) throw Error('Sidebar logo is not shown: ' + JSON.stringify(logo));
   // Packages: install a local fixture package, switch one of its prompts off, see the catalog, then remove it.

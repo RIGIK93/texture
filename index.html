@@ -68,7 +68,8 @@
         <button id="send" type="submit" disabled aria-label="Send" title="Send"><svg class="send-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M5.5 11.5 12 5l6.5 6.5"/></svg><svg class="stop-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="6.5" y="6.5" width="11" height="11" rx="2"/></svg></button>
       </form>
       <div class="footer-line"><span id="model"><button id="model-name" class="footer-pick" type="button" title="Change model" hidden></button><span id="model-sep" hidden> · </span><button id="thinking-level" class="footer-pick" type="button" title="Change thinking level" hidden></button></span>
-      <div id="picker" class="picker" role="dialog" aria-label="Choose" hidden><input id="picker-filter" type="search" placeholder="Filter" aria-label="Filter"><ul id="picker-list" role="listbox"></ul></div><span id="status" role="status">Connecting…</span></div>
+      <div id="session-card" class="session-card" role="tooltip" hidden></div>
+      <div id="picker" class="picker" role="dialog" aria-label="Choose" hidden><input id="picker-filter" type="search" placeholder="Filter" aria-label="Filter"><ul id="picker-list" role="listbox"></ul></div><span id="status" role="status" tabindex="0" data-state="connecting">Connecting…</span></div>
     </footer>
   </div>
   <button id="quote" type="button" title="Quote in your reply (Ctrl+Shift+Q)" hidden>❝ Quote</button>

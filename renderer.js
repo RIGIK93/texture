@@ -289,7 +289,10 @@ function controls() {
   $('folder').disabled = chat.opening || [...chats.values()].some(c => c.busy);
   if (active) showModel(active);
   renderHistory();
-  $('status').textContent = chat.opening ? 'Opening…' : !chat.ready ? 'Connecting…' : chat.busy ? 'Working…' : 'Ready';
+  // When the chat is idle the status shows what the session has cost so far; hover it for the details.
+  const state = chat.opening ? 'opening' : !chat.ready ? 'connecting' : chat.busy ? 'working' : 'ready';
+  $('status').dataset.state = state;
+  $('status').textContent = { opening: 'Opening…', connecting: 'Connecting…', working: 'Working…' }[state] ?? money(chat.stats?.cost);
 }
 
 function clear(chat = active) {
@@ -322,6 +325,63 @@ function piNotice(message, type, chat = active) {
   const count = group.lastElementChild.childElementCount, first = group.lastElementChild.firstElementChild.textContent.split('\n')[0];
   group.firstElementChild.textContent = count === 1 ? 'Pi notice · ' + first : 'Pi notices · ' + count + ' · ' + first;
 }
+// Session cost and stats, from Pi's get_session_stats. Kept per chat and refreshed when a run ends or the chat changes.
+const money = cost => '$' + (cost ?? 0).toFixed(cost >= 1 || !cost ? 2 : 4);
+const short = n => n == null ? '–' : n >= 1e6 ? (n / 1e6).toFixed(1) + 'M' : n >= 1e3 ? (n / 1e3).toFixed(1) + 'k' : String(n);
+async function refreshStats(chat = active) {
+  if (!chat?.ready || !chats.has(chat.id)) return;
+  try { chat.stats = await rpc('get_session_stats', undefined, chat); } catch { return; }
+  if (chat === active) { controls(); if (!$('session-card').hidden) renderSessionCard(chat); }
+}
+function renderSessionCard(chat) {
+  const s = chat.stats ?? {}, t = s.tokens ?? {}, c = s.contextUsage;
+  const rows = [
+    ['Cost', money(s.cost)],
+    ['Messages', fmt(s.userMessages) + ' from you · ' + fmt(s.assistantMessages) + ' replies'],
+    ['Tool calls', fmt(s.toolCalls)],
+    ['Tokens', short(t.input) + ' in · ' + short(t.output) + ' out'],
+    ['Cache', short(t.cacheRead) + ' read · ' + short(t.cacheWrite) + ' written'],
+    c && ['Context', c.tokens == null ? 'updates after the next reply' : short(c.tokens) + ' of ' + short(c.contextWindow) + ' · ' + Math.round(c.percent) + '%'],
+    chat.model && ['Model', (chat.model.name ?? chat.model.id) + (chat.thinking ? ' · ' + chat.thinking : '')],
+    ['Session', s.sessionFile ? s.sessionId?.slice(0, 8) ?? '' : 'not saved yet'],
+  ].filter(Boolean);
+  const card = $('session-card');
+  card.replaceChildren(...rows.map(([label, value]) => {
+    const row = document.createElement('div');
+    const name = document.createElement('span'); name.textContent = label;
+    const text = document.createElement('span'); text.textContent = value;
+    row.append(name, text);
+    if (label === 'Context' && c?.percent != null) {
+      const bar = document.createElement('div'); bar.className = 'context-bar';
+      bar.style.setProperty('--used', Math.min(100, c.percent) + '%');
+      row.append(bar);
+    }
+    return row;
+  }));
+  if (s.sessionFile) card.lastElementChild.title = s.sessionFile;
+}
+function showSessionCard() {
+  const chat = active;
+  if (!chat || $('status').dataset.state !== 'ready') return;
+  renderSessionCard(chat);
+  const card = $('session-card'), rect = $('status').getBoundingClientRect();
+  card.hidden = false;
+  card.style.left = Math.max(8, Math.min(rect.right - card.offsetWidth, innerWidth - card.offsetWidth - 8)) + 'px';
+  card.style.top = Math.max(8, rect.top - card.offsetHeight - 8) + 'px';
+  refreshStats(chat);
+}
+// The card stays open while the pointer is on the cost or on the card itself; a short delay lets it cross the gap.
+let hideCardTimer;
+const hideSessionCard = () => { clearTimeout(hideCardTimer); $('session-card').hidden = true; };
+const hideSessionCardSoon = () => { clearTimeout(hideCardTimer); hideCardTimer = setTimeout(hideSessionCard, 200); };
+const keepSessionCard = () => clearTimeout(hideCardTimer);
+$('status').addEventListener('mouseenter', () => { keepSessionCard(); if ($('session-card').hidden) showSessionCard(); });
+$('status').addEventListener('focus', showSessionCard);
+$('status').addEventListener('mouseleave', hideSessionCardSoon);
+$('status').addEventListener('blur', hideSessionCard);
+$('session-card').addEventListener('mouseenter', keepSessionCard);
+$('session-card').addEventListener('mouseleave', hideSessionCardSoon);
+
 // The footer shows the model and its thinking level, as Pi's own footer does. Click either to change it.
 function showModel(chat) {
   if (chat !== active) return;
@@ -512,6 +572,7 @@ async function syncState(chat = active) {
   showModel(chat);
   if (chat === active) { argCache.delete('thinking'); argCache.delete('fork'); }
   refreshHistory();
+  refreshStats(chat);
 }
 
 // Chat history: this folder's saved Pi sessions, newest first, plus open chats not saved yet. Chats still working
@@ -716,7 +777,7 @@ async function runBuiltin(name, args, chat = active) {
       try {
         const d = await call('compact', args ? { customInstructions: args } : {});
         return say('Compacted the conversation' + (d?.tokensBefore ? ': about ' + fmt(d.tokensBefore) + ' → ' + fmt(d.estimatedTokensAfter) + ' tokens.' : '.'));
-      } finally { chat.busy = false; controls(); }
+      } finally { chat.busy = false; controls(); refreshStats(chat); }
     }
     case 'name':
       if (!args) return say('Session name: ' + ((await call('get_state')).sessionName ?? 'not set'));
@@ -1245,6 +1306,7 @@ function onEvent(event) {
         showModel(chat);
         if (chat === active) prompt.focus();
         controls();
+        refreshStats(chat);
         if (!piCommands.length) rpc('get_commands', undefined, chat).then(data => { piCommands = data?.commands ?? []; }).catch(() => {});
       }
       if ((event.command === 'prompt' && (!event.success || event.data?.disposition === 'handled')) || event.command === 'abort') {
@@ -1258,7 +1320,7 @@ function onEvent(event) {
       if (chat !== active) {
         if (chat.sessionFile) unread.add(chat.sessionFile);
         closeChat(chat);
-      }
+      } else refreshStats(chat);
       controls(); refreshHistory();
       break;
     case 'message_start':
