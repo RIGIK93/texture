@@ -19,6 +19,7 @@
     <nav class="side-nav">
       <button id="new" class="nav-item" disabled><span class="icon">+</span>New chat</button>
       <button id="folder" class="nav-item"><span class="icon">▤</span>Open folder</button>
+      <button id="packages-nav" class="nav-item"><span class="icon">⧉</span>Packages</button>
     </nav>
     <div class="side-group">
       <div class="group-label" id="cwd"></div>
@@ -28,6 +29,25 @@
   </aside>
   <div class="main">
     <header class="bar"><span class="title">Texture</span><span class="muted">···</span></header>
+    <main id="packages" hidden>
+      <div class="column">
+        <header class="packages-head"><h1>Packages</h1><p class="muted">Extensions, skills and prompts Pi loads for you. Changes apply to chats you start next.</p></header>
+        <div class="package-tabs" role="tablist">
+          <button id="tab-installed" role="tab" aria-selected="true" aria-controls="installed">Installed</button>
+          <button id="tab-catalog" role="tab" aria-selected="false" aria-controls="catalog">Catalog</button>
+        </div>
+        <p id="packages-status" class="packages-status" role="status"></p>
+        <section id="installed" role="tabpanel" aria-labelledby="tab-installed">
+          <input id="installed-filter" type="search" placeholder="Filter installed" aria-label="Filter installed extensions, skills and prompts">
+          <div id="installed-list"></div>
+        </section>
+        <section id="catalog" role="tabpanel" aria-labelledby="tab-catalog" hidden>
+          <form id="catalog-search" class="package-row-form"><input id="catalog-query" type="search" placeholder="Search the Pi package catalog" aria-label="Search the Pi package catalog"><button>Search</button></form>
+          <form id="source-install" class="package-row-form"><input id="source" placeholder="Or install from npm:name, git:github.com/user/repo, a URL or a path" aria-label="Package source"><button>Install</button></form>
+          <ul id="catalog-list" class="catalog-list"></ul>
+        </section>
+      </div>
+    </main>
     <main id="scroll">
       <div class="column">
         <nav id="fork-banner" aria-label="Fork" hidden></nav>

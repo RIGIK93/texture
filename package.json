@@ -28,8 +28,10 @@
   "build": {
     "appId": "io.github.rigik93.texture",
     "productName": "Texture",
+    "asarUnpack": ["packages.mjs"],
     "files": [
       "main.cjs",
+      "packages.mjs",
       "preload.cjs",
       "renderer.js",
       "index.html",

@@ -341,6 +341,7 @@ function createChat() {
   return chat;
 }
 function activate(chat) {
+  showPackages(false);
   if (active === chat) return;
   if (active) {
     Object.assign(active, { draft: prompt.value, attachments, scrollTop: scroll.scrollTop, pinned });
@@ -426,7 +427,7 @@ function renderHistory() {
   $('history').replaceChildren(...rows.map(row => {
     const li = document.createElement('li');
     const button = document.createElement('button');
-    const current = row.chat && row.chat === active;
+    const current = row.chat && row.chat === active && !packagesOpen;
     button.type = 'button';
     button.className = 'side-item' + (current ? ' active' : '');
     button.title = row.title ?? row.label;
@@ -841,8 +842,190 @@ $('folder').onclick = async () => {
 };
 // A new chat gets its own Pi, so the one you leave can keep working.
 $('new').onclick = () => {
+  showPackages(false);
   if (active && !active.busy && !active.opening && !active.el.childElementCount) return prompt.focus(); // already on an empty chat
   activate(createChat());
+};
+
+// Packages: what Pi loads for you, each extension, skill and prompt switchable, and the catalog to add more.
+let packagesOpen = false, installed, catalogQuery;
+function showPackages(open) {
+  if (packagesOpen === open) return;
+  packagesOpen = open;
+  $('packages').hidden = !open;
+  $('scroll').hidden = $('composer').parentElement.hidden = open;
+  $('packages-nav').classList.toggle('active', open);
+  if (open) { loadInstalled(); if ($('catalog').hidden) $('installed-filter').focus(); }
+  renderHistory();
+}
+$('packages-nav').onclick = () => showPackages(true);
+function packageTab(name) {
+  for (const tab of ['installed', 'catalog']) {
+    $(tab).hidden = tab !== name;
+    $('tab-' + tab).setAttribute('aria-selected', String(tab === name));
+  }
+  if (name === 'catalog' && catalogQuery === undefined) searchCatalog('');
+  (name === 'catalog' ? $('catalog-query') : $('installed-filter')).focus();
+}
+$('tab-installed').onclick = () => packageTab('installed');
+$('tab-catalog').onclick = () => packageTab('catalog');
+function packageStatus(text, isError = false) {
+  $('packages-status').textContent = text.replace(/^Error invoking remote method '[^']+': (?:Error: )?/, '');
+  $('packages-status').classList.toggle('error', isError);
+}
+// Runs one package change at a time, with the buttons that start one disabled meanwhile.
+let packageBusy = false;
+async function packageTask(label, task) {
+  if (packageBusy) return;
+  packageBusy = true;
+  document.querySelectorAll('#packages button, #packages input[type="checkbox"]').forEach(el => { if (!el.closest('[role="tablist"]')) el.disabled = true; });
+  packageStatus(label);
+  try { await task(); }
+  catch (err) { packageStatus(err.message ?? String(err), true); }
+  finally {
+    packageBusy = false;
+    document.querySelectorAll('#packages button, #packages input[type="checkbox"]').forEach(el => { el.disabled = false; });
+  }
+}
+async function loadInstalled() {
+  try { installed = await pi.packages(); renderInstalled(); renderCatalog(); }
+  catch (err) { packageStatus(err.message ?? String(err), true); }
+}
+const kinds = { extensions: 'Extensions', skills: 'Skills', prompts: 'Prompts' };
+// A skill is named by its folder, a prompt by its /command, an extension by its file in the package.
+function resourceName(type, resource) {
+  const parts = resource.path.split(/[\\/]/);
+  if (type === 'skills') return parts.at(-1) === 'SKILL.md' ? parts.at(-2) : parts.at(-1).replace(/\.md$/, '');
+  if (type === 'prompts') return '/' + parts.at(-1).replace(/\.md$/, '');
+  return resource.baseDir && resource.path.startsWith(resource.baseDir) ? resource.path.slice(resource.baseDir.length + 1) : parts.at(-1);
+}
+const packageLabel = source => source.replace(/^npm:/, '');
+function renderInstalled() {
+  if (!installed) return;
+  const filter = $('installed-filter').value.trim().toLowerCase();
+  const groups = installed.packages.map(pkg => ({ pkg, title: packageLabel(pkg.source), resources: [] }));
+  const own = { title: 'Your own files', note: installed.agentDir, resources: [] };
+  for (const type of Object.keys(kinds)) {
+    for (const resource of installed.resources[type] ?? []) {
+      const group = resource.origin === 'package' ? groups.find(g => g.pkg.source === resource.source) : own;
+      group?.resources.push({ type, resource, name: resourceName(type, resource) });
+    }
+  }
+  if (own.resources.length) groups.push(own);
+  const cards = groups.map(group => {
+    const matches = !filter || group.title.toLowerCase().includes(filter);
+    const shown = matches ? group.resources : group.resources.filter(r => r.name.toLowerCase().includes(filter));
+    if (!matches && !shown.length) return null;
+    const card = document.createElement('article');
+    card.className = 'package-card';
+    const head = document.createElement('div'); head.className = 'package-card-head';
+    const h2 = document.createElement('h2'); h2.textContent = group.title; h2.title = group.pkg?.source ?? group.note;
+    head.append(h2);
+    const folder = group.pkg?.installedPath ?? group.note;
+    if (folder) {
+      const show = document.createElement('button'); show.type = 'button'; show.textContent = 'Show folder';
+      show.onclick = () => pi.showPackagePath(folder).catch(err => packageStatus(err.message, true));
+      head.append(show);
+    }
+    if (group.pkg) {
+      const remove = document.createElement('button'); remove.type = 'button'; remove.className = 'remove'; remove.textContent = 'Remove';
+      remove.onclick = () => {
+        if (!confirm('Remove ' + group.title + '? Pi uninstalls it and stops loading its extensions, skills and prompts.')) return;
+        packageTask('Removing ' + group.title + '…', async () => {
+          // Pi saves a local package's path relative to its settings file, and removes it by its full path.
+          const local = /^[./~]/.test(group.pkg.source) && group.pkg.installedPath;
+          await pi.removePackage(local || group.pkg.source);
+          await loadInstalled();
+          packageStatus('Removed ' + group.title + '. Chats you start next go without it.');
+        });
+      };
+      head.append(remove);
+    }
+    card.append(head);
+    const failure = installed.failures.find(f => f.source === group.pkg?.source);
+    if (failure) { const p = document.createElement('p'); p.className = 'packages-status error'; p.textContent = failure.message; card.append(p); }
+    if (!group.resources.length && !failure) {
+      const p = document.createElement('p'); p.className = 'package-empty'; p.textContent = 'No extensions, skills or prompts.'; card.append(p);
+    }
+    for (const type of Object.keys(kinds)) {
+      const items = shown.filter(r => r.type === type);
+      if (!items.length) continue;
+      const kind = document.createElement('div'); kind.className = 'resource-kind'; kind.textContent = kinds[type];
+      card.append(kind);
+      for (const { resource, name } of items) {
+        const label = document.createElement('label');
+        label.className = 'resource' + (resource.enabled ? '' : ' off');
+        label.title = resource.path;
+        const box = document.createElement('input'); box.type = 'checkbox'; box.checked = resource.enabled; box.disabled = packageBusy;
+        box.onchange = () => packageTask((box.checked ? 'Turning on ' : 'Turning off ') + name + '…', async () => {
+          await pi.togglePackageResource(type, resource.path, box.checked);
+          await loadInstalled();
+          packageStatus((box.checked ? 'Turned on ' : 'Turned off ') + name + ' for chats you start next.');
+        }).then(() => { if (box.isConnected) box.checked = resource.enabled; });
+        const text = document.createElement('span'); text.className = 'resource-name'; text.textContent = name;
+        label.append(box, text);
+        card.append(label);
+      }
+    }
+    return card;
+  }).filter(Boolean);
+  if (!cards.length) {
+    const p = document.createElement('p'); p.className = 'package-empty';
+    p.textContent = filter ? 'Nothing installed matches “' + filter + '”.' : 'Nothing installed yet. Find packages in the Catalog.';
+    cards.push(p);
+  }
+  $('installed-list').replaceChildren(...cards);
+}
+$('installed-filter').oninput = renderInstalled;
+// The catalog: npm packages marked pi-package, the same list pi.dev/packages shows. Popular ones until you search.
+let catalog = [];
+async function searchCatalog(query) {
+  catalogQuery = query;
+  packageStatus(query ? 'Searching for “' + query + '”…' : 'Loading popular packages…');
+  try {
+    const found = await pi.searchPackages(query);
+    if (catalogQuery !== query) return;
+    catalog = found;
+    renderCatalog();
+    packageStatus(found.length ? '' : 'No packages match “' + query + '”.');
+  } catch (err) { if (catalogQuery === query) packageStatus(err.message ?? String(err), true); }
+}
+const isInstalled = name => installed?.packages.some(pkg => pkg.source === 'npm:' + name || pkg.source.startsWith('npm:' + name + '@'));
+async function installSource(source, label = source) {
+  await packageTask('Installing ' + label + '… (npm can take a minute)', async () => {
+    await pi.installPackage(source);
+    await loadInstalled();
+    packageStatus('Installed ' + label + '. Chats you start next load it.');
+  });
+}
+function renderCatalog() {
+  $('catalog-list').replaceChildren(...catalog.map(pkg => {
+    const li = document.createElement('li'); li.className = 'catalog-item';
+    const h2 = document.createElement('h2');
+    const link = document.createElement('button'); link.type = 'button'; link.textContent = pkg.name; link.title = 'Open ' + pkg.url;
+    link.onclick = () => pi.openExternal(pkg.url).catch(err => packageStatus(err.message, true));
+    h2.append(link);
+    const description = document.createElement('p'); description.textContent = pkg.description;
+    const meta = document.createElement('p'); meta.className = 'catalog-meta';
+    meta.textContent = 'v' + pkg.version + ' · ' + pkg.downloads.toLocaleString() + ' downloads a week';
+    let action;
+    if (isInstalled(pkg.name)) { action = document.createElement('span'); action.className = 'installed'; action.textContent = 'Installed'; }
+    else {
+      action = document.createElement('button'); action.type = 'button'; action.className = 'install'; action.textContent = 'Install'; action.disabled = packageBusy;
+      action.onclick = () => {
+        if (confirm('Install ' + pkg.name + '? Packages run code on your computer, so install ones you trust.')) installSource('npm:' + pkg.name, pkg.name);
+      };
+    }
+    li.append(h2, action, description, meta);
+    return li;
+  }));
+}
+$('catalog-search').onsubmit = event => { event.preventDefault(); searchCatalog($('catalog-query').value.trim()); };
+$('source-install').onsubmit = event => {
+  event.preventDefault();
+  const source = $('source').value.trim();
+  if (!source) return $('source').focus();
+  installSource(source).then(() => { if (!$('packages-status').classList.contains('error')) $('source').value = ''; });
 };
 
 const dialog = $('extension-dialog');

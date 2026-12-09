@@ -301,6 +301,73 @@ handle('reply', (chatId, id, value) => {
   return send(chatId, { type: 'extension_ui_response', id, ...answer });
 });
 
+// Packages: what Pi has installed, with each extension, skill and prompt switchable, and the npm catalog of
+// pi-package packages (what pi.dev/packages lists). Pi's own CLI and package manager make every change.
+const smokeAgentDir = () => join(app.getPath('userData'), 'smoke-agent');
+const packageEnv = () => smoke ? { ...process.env, PI_CODING_AGENT_DIR: smokeAgentDir() } : process.env;
+// The pi on PATH is a launcher (managed install), a symlink into its package (npm), or a script inside it.
+async function piPackageDir() {
+  const { realpath } = require('node:fs/promises');
+  for (const dir of (process.env.PATH ?? '').split(process.platform === 'win32' ? ';' : ':').filter(Boolean)) {
+    const bin = await realpath(join(dir, 'pi')).catch(() => null);
+    if (!bin) continue;
+    const version = (await readFile(join(bin, '..', '..', 'install', 'current-version'), 'utf8').catch(() => '')).trim();
+    if (/^[\w.+-]+$/.test(version)) return join(bin, '..', '..', 'install', 'releases', version, 'node_modules', '@earendil-works', 'pi-coding-agent');
+    for (let up = resolve(bin, '..'); up !== resolve(up, '..'); up = resolve(up, '..')) {
+      const name = await readFile(join(up, 'package.json'), 'utf8').then(text => JSON.parse(text).name, () => null);
+      if (name === '@earendil-works/pi-coding-agent') return up;
+    }
+  }
+  throw Error('Could not find Pi. Check that pi is on PATH.');
+}
+async function packageHelper(...args) {
+  const helper = join(__dirname, 'packages.mjs').replace('app.asar' + sep, 'app.asar.unpacked' + sep);
+  const piDir = await piPackageDir();
+  const stdout = await new Promise((resolve, reject) => execFile(process.execPath, [helper, piDir, ...args],
+    { env: { ...packageEnv(), ELECTRON_RUN_AS_NODE: '1' }, timeout: 60_000, maxBuffer: 16 * 1024 * 1024, windowsHide: true },
+    (error, out, err) => out ? resolve(out) : reject(Error((err || error?.message || 'Pi packages failed').slice(-800)))));
+  const result = JSON.parse(stdout);
+  if (result.error) throw Error(result.error);
+  return result;
+}
+// pi install and pi remove, with project files ignored: Texture manages your own (user) packages.
+const packageSource = source => typeof source === 'string' && source.length <= 500 && !/[\0\r\n]/.test(source)
+  && /^(?:npm:[@\w]|git:|https:\/\/|ssh:\/\/|git@|\/|~\/|\.\.?\/)/.test(source);
+function piPackageCommand(command, source) {
+  if (!packageSource(source)) throw Error('Not a package source: use npm:name, git:host/repo, an https:// URL or a path');
+  if (source.startsWith('~/')) source = join(homedir(), source.slice(2));
+  return new Promise((resolve, reject) => execFile('pi', [command, source, '--no-approve'],
+    { cwd: homedir(), env: packageEnv(), timeout: 5 * 60_000, maxBuffer: 16 * 1024 * 1024, windowsHide: true, shell: process.platform === 'win32' },
+    (error, stdout, stderr) => {
+      const output = (stdout + stderr).replace(/\x1b\[[0-9;]*m/g, '').trim();
+      error ? reject(Error(output.slice(-800) || error.message)) : resolve({ output: output.slice(-800) });
+    }));
+}
+handle('packages', () => packageHelper('list'));
+handle('togglePackageResource', (type, path, enabled) => {
+  if (typeof path !== 'string' || path.length > 4096) throw Error('Invalid resource');
+  return packageHelper('toggle', JSON.stringify({ type, path, enabled }));
+});
+handle('installPackage', source => piPackageCommand('install', source));
+handle('removePackage', source => piPackageCommand('remove', source));
+handle('searchPackages', async query => {
+  if (typeof query !== 'string' || query.length > 200) throw Error('Invalid search');
+  if (smoke) return [{ name: 'pi-smoke-catalog', version: '1.0.0', description: 'Catalog fixture for ' + (query || 'popular'), downloads: 12, url: 'https://www.npmjs.com/package/pi-smoke-catalog' }];
+  const url = 'https://registry.npmjs.org/-/v1/search?size=40&text=' + encodeURIComponent(('keywords:pi-package ' + query).trim())
+    + (query.trim() ? '' : '&popularity=1');
+  const response = await fetch(url, { signal: AbortSignal.timeout(15_000) });
+  if (!response.ok) throw Error('The package catalog did not answer (' + response.status + ')');
+  return (await response.json()).objects.map(({ package: pkg, downloads }) => ({
+    name: pkg.name, version: pkg.version, description: pkg.description ?? '', downloads: downloads?.weekly ?? 0,
+    url: pkg.links?.npm || 'https://www.npmjs.com/package/' + pkg.name, homepage: pkg.links?.homepage || pkg.links?.repository,
+  }));
+});
+handle('showPackagePath', path => {
+  if (typeof path !== 'string' || !isAbsolute(path)) throw Error('Invalid path');
+  if (!smoke) shell.showItemInFolder(path);
+  return { action: 'reveal', path };
+});
+
 if (smoke) handle('smokeDataDir', () => app.getPath('userData'));
 if (smoke) handle('smokeFrame', async () => {
   const frame = win.webContents.mainFrame.frames.find(frame => frame.url.startsWith('texture-artifact://preview/'));
@@ -341,6 +408,7 @@ async function open() {
   if (app.isPackaged && process.platform !== 'win32') await loginPath();
   if (smoke) {
     await writeSmokeSession(cwd);
+    await writeSmokePackage();
     await writeFile(join(app.getPath('userData'), 'smoke-run.sh'), 'echo hi\n', { mode: 0o755 });
     await writeFile(join(app.getPath('userData'), 'smoke pixel.png'), Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64'));
   }
@@ -394,6 +462,24 @@ async function writeSmokeSession(cwd) {
     { type: 'message', id: 'a7', parentId: 'a6', timestamp: at, message: { role: 'assistant', content: [{ type: 'text', text: 'Second answer.' }], api: 'x', provider: 'x', model: 'x', usage: {}, stopReason: 'stop', timestamp: ms } },
   ];
   await writeFile(join(dir, 'fixture.jsonl'), lines.map(line => JSON.stringify(line)).join('\n') + '\n');
+}
+
+// The packages test installs a local fixture package into a throwaway Pi config folder, never your own.
+async function writeSmokePackage() {
+  await rm(smokeAgentDir(), { recursive: true, force: true });
+  const root = join(app.getPath('userData'), 'smoke-package');
+  await rm(root, { recursive: true, force: true });
+  const files = {
+    'package.json': JSON.stringify({ name: 'pi-smoke-fixture', version: '1.0.0', keywords: ['pi-package'] }),
+    'extensions/hello.js': 'export default function () {}\n',
+    'skills/greet/SKILL.md': '---\nname: greet\ndescription: Says hello.\n---\nSay hello.\n',
+    'prompts/review.md': '---\ndescription: Review the change\n---\nReview it.\n',
+  };
+  for (const [name, text] of Object.entries(files)) {
+    await mkdir(join(root, name, '..'), { recursive: true });
+    await writeFile(join(root, name), text);
+  }
+  if (smoke) handle('smokePackageDir', () => root);
 }
 
 function pageURLFor(name) { return 'texture-artifact://preview/' + encodeURIComponent(name); }

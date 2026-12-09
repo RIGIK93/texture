@@ -11,6 +11,32 @@
   await until(() => document.querySelector('#status').textContent === 'Ready', 'Pi RPC get_state never became ready');
   const logo = document.querySelector('.side-top svg.mark').getBoundingClientRect();
   if (logo.width !== 22 || logo.height !== 22) throw Error('Sidebar logo is not shown: ' + JSON.stringify(logo));
+  // Packages: install a local fixture package, switch one of its prompts off, see the catalog, then remove it.
+  window.confirm = () => true;
+  const packageText = () => document.querySelector('#packages').textContent;
+  const status = () => document.querySelector('#packages-status').textContent;
+  document.querySelector('#packages-nav').click();
+  if (document.querySelector('#packages').hidden || !document.querySelector('#scroll').hidden || !document.querySelector('#composer').parentElement.hidden) throw Error('Packages tab did not replace the chat');
+  await until(() => packageText().includes('Nothing installed yet'), 'Packages tab did not list an empty install: ' + status());
+  document.querySelector('#source').value = await $$smokePackageDir();
+  document.querySelector('#tab-catalog').click();
+  await until(() => packageText().includes('pi-smoke-catalog') && packageText().includes('Catalog fixture for popular'), 'Catalog did not show popular packages: ' + status());
+  document.querySelector('#source-install').requestSubmit();
+  await until(() => status().startsWith('Installed'), 'Installing from a path failed: ' + status());
+  document.querySelector('#tab-installed').click();
+  const pkgCard = () => document.querySelector('#installed-list .package-card');
+  const names = [...pkgCard().querySelectorAll('.resource-name')].map(n => n.textContent).join(',');
+  if (names !== 'extensions/hello.js,greet,/review' || !pkgCard().querySelector('h2').textContent.endsWith('smoke-package')) throw Error('Installed package resources are wrong: ' + names + ' · ' + pkgCard().textContent);
+  const reviewBox = () => [...pkgCard().querySelectorAll('.resource')].find(r => r.textContent === '/review');
+  reviewBox().querySelector('input').click();
+  await until(() => status().startsWith('Turned off /review'), 'Turning a prompt off failed: ' + status());
+  if (!reviewBox().classList.contains('off') || reviewBox().querySelector('input').checked) throw Error('Pi still loads the prompt that was turned off');
+  document.querySelector('#installed-filter').value = 'gre';
+  document.querySelector('#installed-filter').dispatchEvent(new Event('input'));
+  if ([...pkgCard().querySelectorAll('.resource-name')].map(n => n.textContent).join(',') !== 'greet') throw Error('Installed filter did not narrow the list');
+  document.querySelector('#installed-filter').value = '';
+  pkgCard().querySelector('.remove').click();
+  await until(() => status().startsWith('Removed') && packageText().includes('Nothing installed yet'), 'Removing the package failed: ' + status());
   document.querySelector('#new').click();
   await until(() => active.ready, 'New chat did not become ready');
   // Startup notices from extensions fold into one closed group; an error notice stays on its own.

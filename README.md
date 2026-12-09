@@ -1,6 +1,6 @@
 # Texture
 
-A desktop app for [Pi](https://github.com/earendil-works/pi). Chat, fork, render HTML, that kind of thing.
+A desktop app for [Pi](https://github.com/earendil-works/pi). Chat, fork, render HTML, install Pi packages, that kind of thing.
 
 ![Texture](docs/screenshot.png)
 

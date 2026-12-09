@@ -16,11 +16,18 @@ contextBridge.exposeInMainWorld('pi', {
   rpc: (chatId, id, type, params) => ipcRenderer.invoke('pi:rpc', chatId, id, type, params),
   artifact: (source, name) => ipcRenderer.invoke('pi:artifact', source, name),
   openArtifact: (name, title) => ipcRenderer.invoke('pi:openArtifact', name, title),
+  packages: () => ipcRenderer.invoke('pi:packages'),
+  togglePackageResource: (type, path, enabled) => ipcRenderer.invoke('pi:togglePackageResource', type, path, enabled),
+  installPackage: source => ipcRenderer.invoke('pi:installPackage', source),
+  removePackage: source => ipcRenderer.invoke('pi:removePackage', source),
+  searchPackages: query => ipcRenderer.invoke('pi:searchPackages', query),
+  showPackagePath: path => ipcRenderer.invoke('pi:showPackagePath', path),
   reply: (chatId, id, value) => ipcRenderer.invoke('pi:reply', chatId, id, value),
   onEvent: callback => { listener = callback; ipcRenderer.on('pi:event', (_event, record) => callback(record)); },
 });
 if (process.argv.includes('--smoke-test')) {
   contextBridge.exposeInMainWorld('$$onEventForSmoke', event => listener?.(event));
   contextBridge.exposeInMainWorld('$$smokeDataDir', () => ipcRenderer.invoke('pi:smokeDataDir'));
+  contextBridge.exposeInMainWorld('$$smokePackageDir', () => ipcRenderer.invoke('pi:smokePackageDir'));
   contextBridge.exposeInMainWorld('$$smokeFrameHTML', () => ipcRenderer.invoke('pi:smokeFrame'));
 }
