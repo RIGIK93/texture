@@ -21,8 +21,21 @@ button:disabled { opacity: .5; cursor: default; }
 .mark { width: 22px; height: 22px; display: block; }
 
 /* Sidebar */
-.sidebar { width: 280px; flex: none; display: flex; flex-direction: column; background: var(--side); border-right: 1px solid var(--line); padding: 10px 8px; }
-.side-top { display: flex; align-items: center; gap: 9px; padding: 6px 10px 14px; }
+.sidebar { width: var(--side-width, 280px); flex: none; display: flex; flex-direction: column; background: var(--side); border-right: 1px solid var(--line); padding: 10px 8px; }
+.side-top { display: flex; align-items: center; gap: 9px; padding: 6px 4px 14px 10px; }
+.side-top strong { flex: 1; }
+/* Sidebar: hide it with the panel button or Ctrl+B, drag its edge to resize. */
+.panel-toggle { flex: none; width: 30px; height: 30px; padding: 0; display: grid; place-items: center; border: 0; border-radius: 8px; background: none; color: var(--muted); }
+.panel-toggle:hover { background: var(--line); color: var(--text); }
+.panel-toggle svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; }
+.bar .panel-toggle { margin-left: -12px; }
+body.side-collapsed .sidebar, body.side-collapsed .side-resize { display: none; }
+.side-resize { flex: none; width: 7px; margin: 0 -4px 0 -3px; z-index: 5; cursor: col-resize; position: relative; }
+.side-resize::after { content: ''; position: absolute; inset: 0 3px; transition: background .12s; }
+.side-resize:hover::after, .side-resize:focus-visible::after, body.side-resizing .side-resize::after { background: var(--accent); }
+.side-resize:focus-visible { outline: none; }
+body.side-resizing { cursor: col-resize; user-select: none; }
+body.side-resizing iframe { pointer-events: none; }
 .side-nav { display: flex; flex-direction: column; gap: 2px; }
 .nav-item { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; background: none; border: 0; border-radius: 8px; padding: 7px 10px; font-size: 15px; }
 .nav-item:hover:not(:disabled), .side-item:hover:not(:disabled) { background: var(--panel); }

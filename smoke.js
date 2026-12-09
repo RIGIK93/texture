@@ -23,6 +23,20 @@
   await until(() => document.querySelector('#session-card').hidden, 'Session info did not hide');
   const logo = document.querySelector('.side-top svg.mark').getBoundingClientRect();
   if (logo.width !== 22 || logo.height !== 22) throw Error('Sidebar logo is not shown: ' + JSON.stringify(logo));
+  // The sidebar collapses (button or Ctrl+B) and keeps a width between its limits.
+  const sidebar = document.querySelector('#sidebar');
+  document.querySelector('#collapse').click();
+  if (sidebar.offsetWidth || document.querySelector('#expand').hidden) throw Error('Sidebar did not collapse');
+  document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'b', ctrlKey: true, bubbles: true }));
+  if (!sidebar.offsetWidth || !document.querySelector('#expand').hidden) throw Error('Ctrl+B did not show the sidebar');
+  const handle = document.querySelector('#side-resize');
+  handle.focus();
+  handle.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+  if (sidebar.offsetWidth !== 296) throw Error('Sidebar did not widen: ' + sidebar.offsetWidth);
+  setSideWidth(9999);
+  if (sidebar.offsetWidth !== 520) throw Error('Sidebar width is not capped: ' + sidebar.offsetWidth);
+  handle.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+  if (sidebar.offsetWidth !== 280 || localStorage.getItem('sideWidth') !== '280') throw Error('Double-click did not reset the width');
   // Typing while nothing is focused moves the focus to the message box; shortcuts and Tab do not.
   document.activeElement?.blur();
   document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true }));

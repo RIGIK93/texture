@@ -1346,6 +1346,57 @@ async function openUsageChat(path) {
   } catch (err) { $('usage-status').textContent = (err.message ?? String(err)).replace(/^Error invoking remote method '[^']+': (?:Error: )?/, ''); }
 }
 
+// The sidebar: hidden or shown (Ctrl+B or the panel buttons) and its width, both kept for next time.
+const sideMin = 200, sideMax = 520, sideDefault = 280;
+function setSideWidth(width, save = true) {
+  width = Math.round(Math.min(sideMax, Math.max(sideMin, width)));
+  document.body.style.setProperty('--side-width', width + 'px');
+  $('side-resize').setAttribute('aria-valuenow', String(width));
+  if (save) localStorage.setItem('sideWidth', String(width));
+}
+function setSideCollapsed(collapsed) {
+  document.body.classList.toggle('side-collapsed', collapsed);
+  $('expand').hidden = !collapsed;
+  localStorage.setItem('sideCollapsed', collapsed ? '1' : '');
+}
+setSideWidth(Number(localStorage.getItem('sideWidth')) || sideDefault, false);
+setSideCollapsed(!!localStorage.getItem('sideCollapsed'));
+$('side-resize').setAttribute('aria-valuemin', String(sideMin));
+$('side-resize').setAttribute('aria-valuemax', String(sideMax));
+$('collapse').onclick = () => { setSideCollapsed(true); $('expand').focus(); };
+$('expand').onclick = () => { setSideCollapsed(false); $('collapse').focus(); };
+document.addEventListener('keydown', event => {
+  if ((event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && event.key.toLowerCase() === 'b') {
+    event.preventDefault();
+    setSideCollapsed(!document.body.classList.contains('side-collapsed'));
+  }
+});
+$('side-resize').addEventListener('pointerdown', event => {
+  if (event.button !== 0) return;
+  event.preventDefault();
+  const handle = $('side-resize'), left = $('sidebar').getBoundingClientRect().left;
+  handle.setPointerCapture(event.pointerId);
+  document.body.classList.add('side-resizing');
+  const move = e => setSideWidth(e.clientX - left, false);
+  const up = e => {
+    handle.removeEventListener('pointermove', move);
+    handle.removeEventListener('pointerup', up);
+    handle.removeEventListener('pointercancel', up);
+    document.body.classList.remove('side-resizing');
+    setSideWidth(e.clientX - left);
+  };
+  handle.addEventListener('pointermove', move);
+  handle.addEventListener('pointerup', up);
+  handle.addEventListener('pointercancel', up);
+});
+$('side-resize').addEventListener('dblclick', () => setSideWidth(sideDefault));
+$('side-resize').addEventListener('keydown', event => {
+  const step = { ArrowLeft: -16, ArrowRight: 16 }[event.key];
+  if (!step) return;
+  event.preventDefault();
+  setSideWidth($('sidebar').getBoundingClientRect().width + step);
+});
+
 // Typing anywhere in a chat goes to the message box: a printable key (or a paste) outside any other field moves the
 // focus there first, and the browser then delivers the key to it.
 document.addEventListener('keydown', event => {
