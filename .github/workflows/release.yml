@@ -3,26 +3,39 @@ name: Release .deb
 on:
   release:
     types: [published]
+  # Build for an existing release by hand: Actions → Release .deb → Run workflow.
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag to build, for example v0.1.0
+        required: true
 
 permissions:
   contents: write
+
+env:
+  TAG: ${{ github.event.release.tag_name || inputs.tag }}
 
 jobs:
   deb:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
       - uses: actions/setup-node@v4
         with:
           node-version: lts/*
           cache: npm
       - run: npm ci
-      # The release tag (v1.2.3 or 1.2.3) sets the package version.
-      - run: npm version --no-git-tag-version --allow-same-version "${TAG#v}"
-        env:
-          TAG: ${{ github.event.release.tag_name }}
+      # The tag sets the package version; short tags are filled in (v0.1 → 0.1.0).
+      - run: |
+          version=$(node -e '
+            const m = /^v?(\d+)(?:\.(\d+))?(?:\.(\d+))?(-[0-9A-Za-z.-]+)?$/.exec(process.env.TAG);
+            if (!m) { console.error("Tag is not a version: " + process.env.TAG); process.exit(1); }
+            console.log(`${m[1]}.${m[2] ?? 0}.${m[3] ?? 0}${m[4] ?? ""}`);')
+          npm version --no-git-tag-version --allow-same-version "$version"
       - run: npm run dist
       - run: gh release upload "$TAG" dist/*.deb --clobber
         env:
-          TAG: ${{ github.event.release.tag_name }}
           GH_TOKEN: ${{ github.token }}
