@@ -309,6 +309,17 @@ if (smoke) handle('smokeFrame', async () => {
   return readFile(artifactPath(decodeURIComponent(new URL(frame.url).pathname.slice(1))), 'utf8');
 });
 
+// Takes PATH from the user's login shell, as a terminal would have it, so the installed app finds pi.
+function loginPath() {
+  return new Promise(resolve => {
+    execFile(process.env.SHELL || '/bin/sh', ['-ilc', 'printf "\\n__PATH__%s" "$PATH"'], { timeout: 5000, encoding: 'utf8' }, (_error, stdout) => {
+      const found = /__PATH__(.*)$/.exec(stdout ?? '')?.[1]?.trim();
+      if (found) process.env.PATH = [...new Set([...found.split(':'), ...(process.env.PATH ?? '').split(':')])].filter(Boolean).join(':');
+      resolve();
+    });
+  });
+}
+
 async function open() {
   if (process.platform === 'darwin') app.dock?.setIcon(join(__dirname, 'icon.png'));
   win = new BrowserWindow({
@@ -324,7 +335,10 @@ async function open() {
   lockFrames(win.webContents);
   win.on('closed', () => { stopAll(); win = undefined; });
   await win.loadFile(page);
-  const cwd = process.env.TEXTURE_CWD || process.env.INIT_CWD || process.cwd();
+  // Started from an app menu, the folder is / and PATH may lack where Pi is installed (~/bin, nvm, ~/.local/bin).
+  let cwd = process.env.TEXTURE_CWD || process.env.INIT_CWD || process.cwd();
+  if (cwd === '/' || cwd === resolve(process.execPath, '..')) cwd = homedir();
+  if (app.isPackaged && process.platform !== 'win32') await loginPath();
   if (smoke) {
     await writeSmokeSession(cwd);
     await writeFile(join(app.getPath('userData'), 'smoke-run.sh'), 'echo hi\n', { mode: 0o755 });

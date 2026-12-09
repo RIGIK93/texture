@@ -6,7 +6,7 @@ A desktop app for [Pi](https://github.com/earendil-works/pi). Chat, fork, render
 
 ## Run
 
-Set up Pi first (`pi`, then `/login`). Then:
+Set up Pi first (`pi`, then `/login`). On Debian/Ubuntu, grab the `.deb` from [Releases](https://github.com/RIGIK93/texture/releases). Otherwise:
 
 ```sh
 nix develop   # or just have Node on PATH

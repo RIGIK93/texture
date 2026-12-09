@@ -1,13 +1,20 @@
 {
   "name": "texture",
   "version": "0.1.0",
+  "description": "A desktop app for the Pi coding agent",
+  "homepage": "https://github.com/RIGIK93/texture",
+  "author": {
+    "name": "RIGIK93",
+    "email": "RIGIK93@users.noreply.github.com"
+  },
   "license": "MIT",
   "private": true,
   "main": "main.cjs",
   "scripts": {
     "start": "electron .",
     "test": "electron . --smoke-test",
-    "logo": "python3 tools/make-logo.py icon.svg index.html && electron tools/render-icon.cjs"
+    "logo": "python3 tools/make-logo.py icon.svg index.html && electron tools/render-icon.cjs",
+    "dist": "electron-builder --linux deb"
   },
   "dependencies": {
     "dompurify": "3.5.1",
@@ -15,6 +22,38 @@
     "marked": "18.4.1"
   },
   "devDependencies": {
-    "electron": "45.6.1"
-  }
+    "electron": "45.6.1",
+    "electron-builder": "^26.18.0"
+  },
+  "build": {
+    "appId": "io.github.rigik93.texture",
+    "productName": "Texture",
+    "files": [
+      "main.cjs",
+      "preload.cjs",
+      "renderer.js",
+      "index.html",
+      "style.css",
+      "icon.png",
+      "icon.svg",
+      "smoke.js",
+      "LICENSE"
+    ],
+    "linux": {
+      "target": [
+        "deb"
+      ],
+      "icon": "icon.png",
+      "category": "Development",
+      "executableName": "texture",
+      "synopsis": "Desktop app for the Pi coding agent",
+      "syncDesktopName": true
+    },
+    "deb": {
+      "packageCategory": "devel",
+      "priority": "optional"
+    },
+    "publish": null
+  },
+  "desktopName": "texture.desktop"
 }

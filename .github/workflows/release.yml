@@ -1,0 +1,28 @@
+name: Release .deb
+
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: write
+
+jobs:
+  deb:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+          cache: npm
+      - run: npm ci
+      # The release tag (v1.2.3 or 1.2.3) sets the package version.
+      - run: npm version --no-git-tag-version --allow-same-version "${TAG#v}"
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+      - run: npm run dist
+      - run: gh release upload "$TAG" dist/*.deb --clobber
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+          GH_TOKEN: ${{ github.token }}
