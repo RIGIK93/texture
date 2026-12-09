@@ -28,7 +28,7 @@
     <div class="side-user"><span class="avatar">π</span>Pi <span class="muted">· Desktop</span></div>
   </aside>
   <div class="main">
-    <header class="bar"><span class="title">Texture</span><span class="muted">···</span></header>
+    <header class="bar"><span id="chat-title" class="title">Texture</span><span class="muted">···</span></header>
     <main id="packages" hidden>
       <div class="column">
         <header class="packages-head"><h1>Packages</h1><p class="muted">Extensions, skills and prompts Pi loads for you. Changes apply to chats you start next.</p></header>
@@ -60,9 +60,9 @@
         <label class="sr-only" for="prompt">Message to Pi</label>
         <ul id="command-menu" role="listbox" aria-label="Commands" hidden></ul>
         <div id="attachments" aria-label="Attached images" hidden></div>
-        <button id="attach" type="button" class="plus" aria-label="Attach files" title="Attach files">+</button>
+        <button id="attach" type="button" class="plus" aria-label="Attach files" title="Attach files"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
         <textarea id="prompt" rows="1" placeholder="Ask Pi… or type / for commands" aria-controls="command-menu" aria-autocomplete="list" disabled></textarea>
-        <button id="stop" type="button" hidden>Stop</button><button id="send" type="submit" disabled aria-label="Send">↑</button>
+        <button id="send" type="submit" disabled aria-label="Send" title="Send"><svg class="send-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M5.5 11.5 12 5l6.5 6.5"/></svg><svg class="stop-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="6.5" y="6.5" width="11" height="11" rx="2"/></svg></button>
       </form>
       <div class="footer-line"><span id="model"></span><span id="status" role="status">Connecting…</span></div>
     </footer>

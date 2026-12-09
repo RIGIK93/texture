@@ -276,13 +276,17 @@ function textOf(content) {
 function controls() {
   const chat = active ?? {};
   prompt.disabled = !chat.ready || chat.opening;
-  $('send').disabled = !chat.ready || chat.busy || chat.opening;
+  // While Pi works, the send button is the stop button.
+  const stopping = !!(chat.ready && chat.busy), send = $('send');
+  send.classList.toggle('stop', stopping);
+  send.type = stopping ? 'button' : 'submit';
+  send.title = stopping ? 'Stop' : 'Send';
+  send.setAttribute('aria-label', send.title);
+  send.disabled = stopping ? false : !chat.ready || chat.opening;
   $('attach').disabled = !chat.ready || chat.opening;
   $('new').disabled = !active;
   // Opening another folder stops every chat's Pi, so wait for running chats to finish.
   $('folder').disabled = chat.opening || [...chats.values()].some(c => c.busy);
-  $('stop').hidden = !chat.ready || !chat.busy;
-  $('stop').disabled = false;
   renderHistory();
   $('status').textContent = chat.opening ? 'Opening…' : !chat.ready ? 'Connecting…' : chat.busy ? 'Working…' : 'Ready';
 }
@@ -424,6 +428,10 @@ function renderHistory() {
   const open = [...chats.values()];
   const rows = sessions.map(s => ({ ...s, label: s.name || s.title || 'Untitled chat', chat: open.find(c => c.sessionFile === s.path) }));
   for (const chat of open) if (!rows.some(row => row.chat === chat)) rows.unshift({ label: chat.title || 'New chat', chat });
+  // The top bar and window title name what is in front: the chat, or Packages.
+  const shown = packagesOpen ? 'Packages' : rows.find(row => row.chat && row.chat === active)?.label ?? 'Texture';
+  $('chat-title').textContent = $('chat-title').title = shown;
+  document.title = shown === 'Texture' ? 'Texture · Pi' : shown + ' · Texture';
   $('history').replaceChildren(...rows.map(row => {
     const li = document.createElement('li');
     const button = document.createElement('button');
@@ -698,7 +706,7 @@ $('attach').onclick = async () => {
 $('composer').addEventListener('submit', async event => {
   event.preventDefault();
   const message = prompt.value;
-  if ((!message.trim() && !attachments.length) || $('send').disabled) return;
+  if ((!message.trim() && !attachments.length) || $('send').disabled || $('send').classList.contains('stop')) return;
   hideMenu();
   const command = /^\/([\w:.-]+)(?:\s+([\s\S]*))?$/.exec(message.trim());
   if (command) {
@@ -832,8 +840,9 @@ prompt.addEventListener('keydown', event => {
     $('composer').requestSubmit();
   }
 });
-$('stop').onclick = async () => {
-  $('stop').disabled = true;
+$('send').onclick = async () => {
+  if (!$('send').classList.contains('stop')) return; // a submit button: the form sends
+  $('send').disabled = true;
   const chat = active;
   try { await pi.abort(chat.id); } catch (err) { controls(); error(err.message, chat); }
 };

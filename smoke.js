@@ -16,6 +16,7 @@
   const packageText = () => document.querySelector('#packages').textContent;
   const status = () => document.querySelector('#packages-status').textContent;
   document.querySelector('#packages-nav').click();
+  if (document.querySelector('#chat-title').textContent !== 'Packages') throw Error('Top bar does not say Packages');
   if (document.querySelector('#packages').hidden || !document.querySelector('#scroll').hidden || !document.querySelector('#composer').parentElement.hidden) throw Error('Packages tab did not replace the chat');
   await until(() => packageText().includes('Nothing installed yet'), 'Packages tab did not list an empty install: ' + status());
   document.querySelector('#source').value = await $$smokePackageDir();
@@ -57,6 +58,13 @@
   const shown = document.querySelector('#transcript').textContent;
   if (!shown.includes('List the files') || !shown.includes('Tool · bash') || !shown.includes('Finished')) throw Error('Saved chat was not fully shown: ' + shown);
   await until(() => document.querySelector('#history .active')?.textContent.includes('Fixture chat'), 'Opened chat is not highlighted in history');
+  if (document.querySelector('#chat-title').textContent !== 'Fixture chat' || !document.title.startsWith('Fixture chat')) throw Error('Top bar does not name the chat: ' + document.querySelector('#chat-title').textContent);
+  // While Pi works the send button becomes the stop button, and Enter does not stop it.
+  const send = document.querySelector('#send');
+  onEvent({ type: 'agent_start', chatId: active.id });
+  if (!send.classList.contains('stop') || send.type !== 'button' || send.disabled || send.getAttribute('aria-label') !== 'Stop') throw Error('Send button did not turn into Stop');
+  onEvent({ type: 'agent_settled', chatId: active.id });
+  if (send.classList.contains('stop') || send.type !== 'submit' || send.getAttribute('aria-label') !== 'Send') throw Error('Stop button did not turn back into Send');
   // Fork from one of your messages: a new chat up to just before it, the message in the box, the original kept.
   const forkSource = active;
   forkSource.el.querySelector('.message.user .fork-button').click();

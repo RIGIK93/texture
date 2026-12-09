@@ -46,7 +46,7 @@ button:disabled { opacity: .5; cursor: default; }
 /* Main */
 .main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .bar { display: flex; align-items: center; gap: 12px; padding: 9px 22px; border-bottom: 1px solid var(--line); }
-.title { font-size: 15px; }
+.title { font-size: 15px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #scroll { flex: 1; min-height: 0; overflow: auto; }
 .column { width: min(100% - 32px, 780px); margin-inline: auto; }
 #welcome { padding: clamp(40px, 18vh, 160px) 0 20px; text-align: center; }
@@ -94,7 +94,7 @@ details.notice-group[open] summary { margin-bottom: 6px; }
 
 /* Composer */
 footer { padding: 8px 0 10px; }
-#composer { position: relative; display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; border: 1px solid var(--line); border-radius: 14px; background: var(--panel); padding: 10px 10px 10px 14px; }
+#composer { position: relative; display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; border: 1px solid var(--line); border-radius: 14px; background: var(--panel); padding: 10px; }
 #command-menu { max-height: 320px; overflow: auto; position: absolute; left: 0; right: 0; bottom: calc(100% + 6px); margin: 0; padding: 6px; list-style: none; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 8px 24px #0006; z-index: 10; }
 #command-menu li { display: flex; align-items: baseline; gap: 12px; padding: 6px 10px; border-radius: 8px; cursor: pointer; }
 #command-menu li[aria-selected="true"], #command-menu li:hover { background: var(--line); }
@@ -102,7 +102,9 @@ footer { padding: 8px 0 10px; }
 .command-desc { flex: 1; min-width: 0; color: var(--muted); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .command-source { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .06em; }
 #composer:focus-within { border-color: #5a5a55; }
-.plus { width: 30px; height: 30px; padding: 0; border: 0; border-radius: 8px; background: none; color: var(--muted); font-size: 20px; line-height: 1; }
+/* The + and send buttons: same size, same shape, same icon weight, either end of the box. */
+.plus { flex: none; width: 34px; height: 34px; padding: 0; display: grid; place-items: center; border: 1px solid var(--line); border-radius: 9px; background: none; color: var(--muted); }
+.plus svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; }
 .plus:hover:not(:disabled) { background: var(--line); color: var(--text); }
 #attachments { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 8px; padding-bottom: 4px; }
 .attachment { display: flex; align-items: center; gap: 8px; max-width: 240px; padding: 4px 4px 4px 4px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); font-size: 13px; }
@@ -114,8 +116,14 @@ footer { padding: 8px 0 10px; }
 .message-images { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
 .message-images:first-child { margin-top: 0; }
 .message-images img { max-width: 220px; max-height: 220px; border-radius: 8px; display: block; }
-#prompt { flex: 1; border: 0; outline: none; resize: none; min-height: 30px; max-height: 34vh; padding: 3px 0; color: var(--text); background: transparent; font: inherit; field-sizing: content; }
-#send { width: 32px; height: 32px; padding: 0; border-radius: 8px; background: var(--accent); color: #1f1e1d; font-weight: 700; border: 0; font-size: 16px; }
+#prompt { flex: 1; border: 0; outline: none; resize: none; min-height: 34px; max-height: 34vh; padding: 5px 0; color: var(--text); background: transparent; font: inherit; field-sizing: content; }
+#send { flex: none; width: 34px; height: 34px; padding: 0; display: grid; place-items: center; border-radius: 9px; background: var(--accent); color: #1f1e1d; border: 0; }
+#send svg { width: 20px; height: 20px; }
+#send .send-icon { fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+#send .stop-icon { fill: currentColor; display: none; }
+#send.stop { background: var(--text); }
+#send.stop .send-icon { display: none; }
+#send.stop .stop-icon { display: block; }
 .footer-line { display: flex; justify-content: flex-end; gap: 16px; margin-top: 8px; font-size: 13px; color: var(--muted); }
 #status { color: var(--muted); }
 .primary { background: var(--accent); color: #1f1e1d; font-weight: 700; border-color: transparent; }
