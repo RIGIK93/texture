@@ -23,6 +23,13 @@
   await until(() => document.querySelector('#session-card').hidden, 'Session info did not hide');
   const logo = document.querySelector('.side-top svg.mark').getBoundingClientRect();
   if (logo.width !== 22 || logo.height !== 22) throw Error('Sidebar logo is not shown: ' + JSON.stringify(logo));
+  // Typing while nothing is focused moves the focus to the message box; shortcuts and Tab do not.
+  document.activeElement?.blur();
+  document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true }));
+  document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'c', ctrlKey: true, bubbles: true }));
+  if (document.activeElement === document.querySelector('#prompt')) throw Error('A shortcut moved the focus to the message box');
+  document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'h', bubbles: true }));
+  if (document.activeElement !== document.querySelector('#prompt')) throw Error('Typing did not focus the message box');
   // Usage: the fixture chat's 0.10 + 0.25 plus its subagent run's 0.05, with the fork's copied reply counted once.
   document.querySelector('#usage-nav').click();
   if (document.querySelector('#usage').hidden || document.querySelector('#chat-title').textContent !== 'Usage') throw Error('Usage tab did not open');

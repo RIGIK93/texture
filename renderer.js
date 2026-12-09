@@ -1346,6 +1346,18 @@ async function openUsageChat(path) {
   } catch (err) { $('usage-status').textContent = (err.message ?? String(err)).replace(/^Error invoking remote method '[^']+': (?:Error: )?/, ''); }
 }
 
+// Typing anywhere in a chat goes to the message box: a printable key (or a paste) outside any other field moves the
+// focus there first, and the browser then delivers the key to it.
+document.addEventListener('keydown', event => {
+  if (event.defaultPrevented || event.isComposing || view || dialog.open || !$('picker').hidden || prompt.disabled) return;
+  const target = event.target;
+  if (target === prompt || target.closest?.('input, textarea, select, [contenteditable]:not([contenteditable="false"])')) return;
+  const paste = (event.ctrlKey || event.metaKey) && !event.altKey && event.key.toLowerCase() === 'v';
+  if (!paste && (event.ctrlKey || event.metaKey || event.altKey || [...event.key].length !== 1)) return;
+  prompt.focus();
+  prompt.setSelectionRange(prompt.value.length, prompt.value.length);
+});
+
 const dialog = $('extension-dialog');
 const dialogs = [];
 let activeDialog, dialogTimer;
