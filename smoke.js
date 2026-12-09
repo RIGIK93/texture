@@ -100,6 +100,9 @@
   }
   clear(active);
   await until(() => document.querySelector('#history').textContent.includes('Fixture chat'), 'Chat history did not list the saved session');
+  const historyOrder = [...document.querySelectorAll('#history button')].map(b => b.textContent);
+  if (!(historyOrder.findIndex(t => t.startsWith('Older chat')) > historyOrder.findIndex(t => t.startsWith('Fixture chat'))))
+    throw Error('History is not sorted by your last message: ' + historyOrder.join(' | '));
   [...document.querySelectorAll('#history button')].find(b => b.textContent.includes('Fixture chat')).click();
   await until(() => document.querySelector('#transcript').textContent.includes('Fixture reply.'), 'Opening a saved chat did not show its messages');
   const shown = document.querySelector('#transcript').textContent;

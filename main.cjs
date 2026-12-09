@@ -222,7 +222,7 @@ async function sessionRoot(cwd) {
 const sessionText = content => typeof content === 'string' ? content
   : (content ?? []).filter(block => block.type === 'text').map(block => block.text).join(' ');
 async function readSession(path) {
-  let name, title, parent, messages = 0;
+  let name, title, parent, lastSent, messages = 0;
   const ids = new Set(), users = []; // message entry ids, and your messages in order, to place forks (see below)
   const lines = (await readFile(path, 'utf8')).split('\n');
   try { parent = JSON.parse(lines[0]).parentSession; } catch {} // set on chats made by /fork or /clone
@@ -238,9 +238,12 @@ async function readSession(path) {
       const text = sessionText(entry.message.content).replace(/\s+/g, ' ').trim().slice(0, 120);
       title ??= text;
       users.push({ id: entry.id, text });
+      lastSent = Date.parse(entry.timestamp) || entry.message.timestamp || lastSent;
     }
   }
-  return { path, name, title, parent, messages, ids, users, modified: (await stat(path)).mtimeMs };
+  // Listed by when you last sent a message, not when the file last changed: opening a chat can write to it.
+  const { mtimeMs } = await stat(path);
+  return { path, name, title, parent, messages, ids, users, modified: lastSent ?? mtimeMs };
 }
 // A fork copies its original's entries with the same ids. The number of your messages they share says where it
 // branched (before your next message in the original), and its first message of its own names it.
@@ -254,7 +257,7 @@ handle('sessions', async () => {
   let files;
   try { files = (await readdir(dir)).filter(f => f.endsWith('.jsonl')).map(f => join(dir, f)); } catch { files = []; }
   const recent = (await Promise.all(files.map(async path => ({ path, modified: (await stat(path).catch(() => null))?.mtimeMs ?? 0 }))))
-    .sort((a, b) => b.modified - a.modified).slice(0, 60);
+    .sort((a, b) => b.modified - a.modified).slice(0, 150); // read past the list's 60, since opening a chat touches its file
   const read = (await Promise.all(recent.map(s => readSession(s.path).catch(() => null)))).filter(Boolean);
   const byPath = new Map(read.map(s => [s.path, s]));
   for (const session of read) {
@@ -262,7 +265,7 @@ handle('sessions', async () => {
     const original = byPath.get(session.parent) ?? await readSession(session.parent).catch(() => null);
     if (original) Object.assign(session, placeFork(session, original));
   }
-  const sessions = read.filter(s => s.messages).map(({ ids, users, ...rest }) => rest);
+  const sessions = read.filter(s => s.messages).sort((a, b) => b.modified - a.modified).slice(0, 60).map(({ ids, users, ...rest }) => rest);
   listedSessions = new Set(sessions.map(s => s.path));
   return sessions;
 });
@@ -552,6 +555,11 @@ async function writeSmokeSession(cwd) {
   const jsonl = list => list.map(line => JSON.stringify(line)).join('\n') + '\n';
   await writeFile(join(dir, 'fixture.jsonl'), jsonl(lines));
   const later = new Date(Date.now() - 1_800_000).toISOString();
+  // A chat whose file changed last but whose last message is older: history lists it below the fixture.
+  const older = new Date(Date.now() - 7_200_000).toISOString();
+  await writeFile(join(dir, 'older.jsonl'), jsonl([{ ...lines[0], id: randomUUID(), timestamp: older },
+    { type: 'message', id: 'o1', parentId: null, timestamp: older, message: { role: 'user', content: 'Older question', timestamp: Date.now() - 7_200_000 } },
+    { type: 'session_info', id: 'o2', parentId: 'o1', timestamp: older, name: 'Older chat' }]));
   const other = await sessionRoot('/tmp/texture-smoke-other'); // another folder, so the chat history test is unaffected
   await mkdir(other, { recursive: true });
   await writeFile(join(other, 'fixture-copy.jsonl'), jsonl([{ ...lines[0], id: randomUUID(), timestamp: later, cwd: '/tmp/texture-smoke-other', parentSession: join(dir, 'fixture.jsonl') }, ...lines.slice(1, 5)]));
