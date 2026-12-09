@@ -28,7 +28,10 @@
     <div class="side-user"><span class="avatar">π</span>Pi <span class="muted">· Desktop</span></div>
   </aside>
   <div class="main">
-    <header class="bar"><span id="chat-title" class="title">Texture</span><span class="muted">···</span></header>
+    <header class="bar">
+      <button id="rename" class="title-button" type="button" title="Rename chat" disabled><span id="chat-title" class="title">Texture</span><svg class="edit-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4zM13.5 6.5l4 4"/></svg></button>
+      <input id="title-input" class="title-input" maxlength="200" aria-label="Chat name" hidden>
+    </header>
     <main id="packages" hidden>
       <div class="column">
         <header class="packages-head"><h1>Packages</h1><p class="muted">Extensions, skills and prompts Pi loads for you. Changes apply to chats you start next.</p></header>
@@ -64,7 +67,8 @@
         <textarea id="prompt" rows="1" placeholder="Ask Pi… or type / for commands" aria-controls="command-menu" aria-autocomplete="list" disabled></textarea>
         <button id="send" type="submit" disabled aria-label="Send" title="Send"><svg class="send-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M5.5 11.5 12 5l6.5 6.5"/></svg><svg class="stop-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="6.5" y="6.5" width="11" height="11" rx="2"/></svg></button>
       </form>
-      <div class="footer-line"><span id="model"></span><span id="status" role="status">Connecting…</span></div>
+      <div class="footer-line"><span id="model"><button id="model-name" class="footer-pick" type="button" title="Change model" hidden></button><span id="model-sep" hidden> · </span><button id="thinking-level" class="footer-pick" type="button" title="Change thinking level" hidden></button></span>
+      <div id="picker" class="picker" role="dialog" aria-label="Choose" hidden><input id="picker-filter" type="search" placeholder="Filter" aria-label="Filter"><ul id="picker-list" role="listbox"></ul></div><span id="status" role="status">Connecting…</span></div>
     </footer>
   </div>
   <button id="quote" type="button" title="Quote in your reply (Ctrl+Shift+Q)" hidden>❝ Quote</button>

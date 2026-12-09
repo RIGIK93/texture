@@ -287,6 +287,7 @@ function controls() {
   $('new').disabled = !active;
   // Opening another folder stops every chat's Pi, so wait for running chats to finish.
   $('folder').disabled = chat.opening || [...chats.values()].some(c => c.busy);
+  if (active) showModel(active);
   renderHistory();
   $('status').textContent = chat.opening ? 'Opening…' : !chat.ready ? 'Connecting…' : chat.busy ? 'Working…' : 'Ready';
 }
@@ -321,13 +322,115 @@ function piNotice(message, type, chat = active) {
   const count = group.lastElementChild.childElementCount, first = group.lastElementChild.firstElementChild.textContent.split('\n')[0];
   group.firstElementChild.textContent = count === 1 ? 'Pi notice · ' + first : 'Pi notices · ' + count + ' · ' + first;
 }
-// The footer shows the model and its thinking level, as Pi's own footer does.
+// The footer shows the model and its thinking level, as Pi's own footer does. Click either to change it.
 function showModel(chat) {
   if (chat !== active) return;
   const name = chat.model ? chat.model.name ?? chat.model.id : chat.ready ? 'No model selected' : '';
-  $('model').textContent = name && chat.model && chat.thinking ? name + ' · ' + chat.thinking + ' thinking' : name;
-  $('model').title = chat.model ? chat.model.provider + '/' + chat.model.id : '';
+  const level = chat.model && chat.thinking;
+  $('model-name').textContent = name;
+  $('model-name').hidden = !name;
+  $('model-name').title = chat.model ? 'Change model (' + chat.model.provider + '/' + chat.model.id + ')' : 'Choose a model';
+  $('thinking-level').textContent = level || '';
+  $('thinking-level').hidden = $('model-sep').hidden = !level;
+  $('model-name').disabled = $('thinking-level').disabled = !chat.ready || !!chat.opening;
 }
+async function setModel(chat, provider, modelId) {
+  const model = await rpc('set_model', { provider, modelId }, chat);
+  chat.model = model;
+  // A new model may not offer the current thinking level; Pi adjusts it, so read it back.
+  chat.thinking = (await rpc('get_state', undefined, chat))?.thinkingLevel ?? chat.thinking;
+  showModel(chat);
+  if (chat === active) argCache.delete('thinking');
+  return model;
+}
+async function setThinking(chat, level) {
+  await rpc('set_thinking_level', { level }, chat);
+  chat.thinking = (await rpc('get_state', undefined, chat))?.thinkingLevel ?? level;
+  showModel(chat);
+}
+
+// The picker: a small menu above the footer, with a filter for long lists. Resolves with the chosen item or null.
+let closePicker;
+function pickFrom(anchor, items, { filter = false } = {}) {
+  closePicker?.(null);
+  const box = $('picker'), list = $('picker-list'), input = $('picker-filter');
+  let shown = items, selected = Math.max(0, items.findIndex(item => item.current));
+  return new Promise(resolve => {
+    const render = () => {
+      list.replaceChildren(...shown.map((item, i) => {
+        const li = document.createElement('li');
+        li.setAttribute('role', 'option');
+        li.setAttribute('aria-checked', String(!!item.current));
+        li.className = i === selected ? 'selected' : '';
+        const label = document.createElement('span'); label.textContent = item.label;
+        li.append(label);
+        if (item.note) { const note = document.createElement('span'); note.className = 'picker-note'; note.textContent = item.note; li.append(note); }
+        li.onmousedown = event => { event.preventDefault(); done(item); };
+        li.onmousemove = () => { if (selected !== i) { selected = i; render(); } };
+        return li;
+      }));
+      list.children[selected]?.scrollIntoView({ block: 'nearest' });
+    };
+    const onKey = event => {
+      if (event.key === 'Escape') { event.preventDefault(); done(null); }
+      else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+        event.preventDefault();
+        selected = (selected + (event.key === 'ArrowDown' ? 1 : -1) + shown.length) % Math.max(shown.length, 1);
+        render();
+      } else if (event.key === 'Enter') { event.preventDefault(); if (shown[selected]) done(shown[selected]); }
+    };
+    const onOutside = event => { if (!box.contains(event.target) && event.target !== anchor) done(null); };
+    const done = item => {
+      closePicker = undefined;
+      box.hidden = true;
+      anchor.removeAttribute('aria-expanded');
+      document.removeEventListener('keydown', onKey, true);
+      document.removeEventListener('mousedown', onOutside, true);
+      resolve(item);
+    };
+    closePicker = done;
+    input.hidden = !filter;
+    box.classList.toggle('narrow', !filter);
+    input.value = '';
+    input.oninput = () => {
+      const words = input.value.toLowerCase().split(/\s+/).filter(Boolean);
+      shown = items.filter(item => words.every(word => (item.label + ' ' + (item.note ?? '')).toLowerCase().includes(word)));
+      selected = 0; render();
+    };
+    box.hidden = false;
+    anchor.setAttribute('aria-expanded', 'true');
+    render();
+    const rect = anchor.getBoundingClientRect();
+    box.style.left = Math.max(8, Math.min(rect.right - box.offsetWidth, innerWidth - box.offsetWidth - 8)) + 'px';
+    box.style.top = Math.max(8, rect.top - box.offsetHeight - 6) + 'px';
+    document.addEventListener('keydown', onKey, true);
+    document.addEventListener('mousedown', onOutside, true);
+    (filter ? input : list).focus?.();
+  });
+}
+$('model-name').onclick = async () => {
+  const chat = active;
+  if (closePicker) return closePicker(null);
+  try {
+    const { models } = await rpc('get_available_models', undefined, chat);
+    const choice = await pickFrom($('model-name'), models.map(m => ({
+      label: m.name ?? m.id, note: m.provider, model: m,
+      current: chat.model?.provider === m.provider && chat.model?.id === m.id,
+    })), { filter: models.length > 8 });
+    if (choice && !choice.current) await setModel(chat, choice.model.provider, choice.model.id);
+  } catch (err) { error(err.message ?? String(err), chat); }
+  if (chat === active) prompt.focus();
+};
+$('thinking-level').onclick = async () => {
+  const chat = active;
+  if (closePicker) return closePicker(null);
+  try {
+    const { levels } = await rpc('get_available_thinking_levels', undefined, chat);
+    const choice = await pickFrom($('thinking-level'), levels.map(level => ({ label: level, current: level === chat.thinking })));
+    if (choice && !choice.current) await setThinking(chat, choice.label);
+  } catch (err) { error(err.message ?? String(err), chat); }
+  if (chat === active) prompt.focus();
+};
 
 // Each open chat has its own Pi process (see main.cjs) with its own transcript, state and draft. Only the chat in
 // front and chats still working stay open; an idle chat is closed when you leave it, since Pi has saved it.
@@ -430,7 +533,9 @@ function renderHistory() {
   for (const chat of open) if (!rows.some(row => row.chat === chat)) rows.unshift({ label: chat.title || 'New chat', chat });
   // The top bar and window title name what is in front: the chat, or Packages.
   const shown = packagesOpen ? 'Packages' : rows.find(row => row.chat && row.chat === active)?.label ?? 'Texture';
-  $('chat-title').textContent = $('chat-title').title = shown;
+  $('chat-title').textContent = shown;
+  $('rename').disabled = packagesOpen || !active?.ready || !!active?.opening;
+  $('rename').title = $('rename').disabled ? shown : 'Rename “' + shown + '”';
   document.title = shown === 'Texture' ? 'Texture · Pi' : shown + ' · Texture';
   $('history').replaceChildren(...rows.map(row => {
     const li = document.createElement('li');
@@ -596,20 +701,13 @@ async function runBuiltin(name, args, chat = active) {
         ({ provider, id: modelId } = models[labels.indexOf(picked)]);
       }
       if (!provider || !modelId) return fail('Usage: /model provider/model');
-      const model = await call('set_model', { provider, modelId });
-      chat.model = model;
-      // A new model may not offer the current thinking level; Pi adjusts it, so read it back.
-      chat.thinking = (await call('get_state'))?.thinkingLevel ?? chat.thinking;
-      showModel(chat);
-      if (chat === active) argCache.delete('thinking');
+      const model = await setModel(chat, provider, modelId);
       return say('Model set to ' + (model.name ?? model.id) + '.');
     }
     case 'thinking': {
       const level = args || await choose('Thinking level', (await call('get_available_thinking_levels')).levels);
       if (level == null) return;
-      await call('set_thinking_level', { level });
-      chat.thinking = (await call('get_state'))?.thinkingLevel ?? level;
-      showModel(chat);
+      await setThinking(chat, level);
       return say('Thinking level set to ' + level + '.');
     }
     case 'compact': {
@@ -854,6 +952,34 @@ $('new').onclick = () => {
   showPackages(false);
   if (active && !active.busy && !active.opening && !active.el.childElementCount) return prompt.focus(); // already on an empty chat
   activate(createChat());
+};
+
+// Rename the chat in place: click its name in the top bar, Enter saves, Escape cancels.
+$('rename').onclick = () => {
+  const input = $('title-input');
+  input.value = $('chat-title').textContent;
+  $('rename').hidden = true; input.hidden = false;
+  input.focus(); input.select();
+  const chat = active;
+  let finished = false;
+  const finish = async save => {
+    if (finished) return;
+    finished = true;
+    const name = input.value.replace(/\s+/g, ' ').trim();
+    input.hidden = true; $('rename').hidden = false;
+    input.onkeydown = input.onblur = null;
+    if (!save || !name || name === $('chat-title').textContent) return;
+    try {
+      await rpc('set_session_name', { name }, chat);
+      chat.title = name; // names a chat that has no saved session yet
+      await refreshHistory();
+    } catch (err) { error(err.message ?? String(err), chat); }
+  };
+  input.onkeydown = event => {
+    if (event.key === 'Enter') { event.preventDefault(); finish(true); }
+    else if (event.key === 'Escape') { event.preventDefault(); finish(false); }
+  };
+  input.onblur = () => finish(true);
 };
 
 // Packages: what Pi loads for you, each extension, skill and prompt switchable, and the catalog to add more.

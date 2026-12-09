@@ -50,7 +50,23 @@
   if (active.el.querySelectorAll('details.notice-group').length !== 1 || !active.el.lastElementChild.textContent.includes('Broken') || active.el.lastElementChild.matches('details'))
     throw Error('Error notice was folded away');
   const footer = document.querySelector('#model').textContent;
-  if (active.model && !footer.endsWith(' · ' + active.thinking + ' thinking')) throw Error('Footer does not show the thinking level: ' + footer);
+  if (active.model && (footer !== (active.model.name ?? active.model.id) + ' · ' + active.thinking)) throw Error('Footer does not show the model and thinking level: ' + footer);
+  // The thinking level and the model are picked from menus in the footer.
+  if (active.model) {
+    const levelButton = document.querySelector('#thinking-level');
+    levelButton.click();
+    await until(() => !document.querySelector('#picker').hidden && document.querySelectorAll('#picker-list li').length > 1, 'Thinking menu did not open');
+    const current = document.querySelector('#picker-list li[aria-checked="true"]')?.textContent;
+    if (current !== active.thinking + '✓' && current !== active.thinking) throw Error('Thinking menu does not mark the current level: ' + current);
+    const other = [...document.querySelectorAll('#picker-list li')].find(li => li.getAttribute('aria-checked') !== 'true' && li.textContent === 'low' || li.textContent === 'high' && li.getAttribute('aria-checked') !== 'true');
+    const wanted = other.textContent;
+    other.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+    await until(() => active.thinking === wanted && levelButton.textContent === wanted, 'Picking a thinking level did not set it');
+    document.querySelector('#model-name').click();
+    await until(() => !document.querySelector('#picker').hidden && document.querySelector('#picker-list li[aria-checked="true"]'), 'Model menu did not open with the current model marked');
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    if (!document.querySelector('#picker').hidden) throw Error('Escape did not close the model menu');
+  }
   clear(active);
   await until(() => document.querySelector('#history').textContent.includes('Fixture chat'), 'Chat history did not list the saved session');
   [...document.querySelectorAll('#history button')].find(b => b.textContent.includes('Fixture chat')).click();
@@ -59,6 +75,22 @@
   if (!shown.includes('List the files') || !shown.includes('Tool · bash') || !shown.includes('Finished')) throw Error('Saved chat was not fully shown: ' + shown);
   await until(() => document.querySelector('#history .active')?.textContent.includes('Fixture chat'), 'Opened chat is not highlighted in history');
   if (document.querySelector('#chat-title').textContent !== 'Fixture chat' || !document.title.startsWith('Fixture chat')) throw Error('Top bar does not name the chat: ' + document.querySelector('#chat-title').textContent);
+  // Rename it from the top bar: Escape keeps the name, Enter saves the new one.
+  const renameTo = async (name, key) => {
+    await until(() => !document.querySelector('#rename').disabled, 'Rename stayed disabled');
+    document.querySelector('#rename').click();
+    const input = document.querySelector('#title-input');
+    if (input.hidden || input.value !== document.querySelector('#chat-title').textContent) throw Error('Rename did not open with the current name');
+    input.value = name;
+    input.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
+  };
+  await renameTo('Ignored name', 'Escape');
+  if (document.querySelector('#chat-title').textContent !== 'Fixture chat' || !document.querySelector('#title-input').hidden) throw Error('Escape did not cancel renaming');
+  await renameTo('Renamed chat', 'Enter');
+  await until(() => document.querySelector('#chat-title').textContent === 'Renamed chat', 'Renaming did not change the top bar');
+  await until(async () => (await rpc('get_state')).sessionName === 'Renamed chat', 'Pi did not get the new session name');
+  await renameTo('Fixture chat', 'Enter');
+  await until(() => document.querySelector('#chat-title').textContent === 'Fixture chat', 'Renaming back did not work');
   // While Pi works the send button becomes the stop button, and Enter does not stop it.
   const send = document.querySelector('#send');
   onEvent({ type: 'agent_start', chatId: active.id });

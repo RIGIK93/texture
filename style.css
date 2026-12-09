@@ -47,6 +47,14 @@ button:disabled { opacity: .5; cursor: default; }
 .main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .bar { display: flex; align-items: center; gap: 12px; padding: 9px 22px; border-bottom: 1px solid var(--line); }
 .title { font-size: 15px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* The chat name: hover highlights it like the + button (no border), click renames it. */
+.title-button { display: flex; align-items: center; gap: 8px; min-width: 0; max-width: 100%; margin-left: -8px; padding: 4px 8px; border: 0; border-radius: 8px; background: none; color: var(--text); }
+.title-button:hover:not(:disabled) { background: var(--line); }
+.title-button:disabled { opacity: 1; }
+.title-button:disabled .edit-icon { display: none; }
+.edit-icon { flex: none; width: 16px; height: 16px; fill: none; stroke: var(--muted); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.title-button:hover .edit-icon { stroke: var(--text); }
+.title-input { flex: 1; min-width: 0; margin-left: -8px; padding: 3px 7px; font: inherit; font-size: 15px; color: var(--text); background: var(--panel); border: 1px solid var(--accent); border-radius: 8px; outline: none; }
 #scroll { flex: 1; min-height: 0; overflow: auto; }
 .column { width: min(100% - 32px, 780px); margin-inline: auto; }
 #welcome { padding: clamp(40px, 18vh, 160px) 0 20px; text-align: center; }
@@ -124,7 +132,20 @@ footer { padding: 8px 0 10px; }
 #send.stop { background: var(--text); }
 #send.stop .send-icon { display: none; }
 #send.stop .stop-icon { display: block; }
-.footer-line { display: flex; justify-content: flex-end; gap: 16px; margin-top: 8px; font-size: 13px; color: var(--muted); }
+.footer-line { display: flex; justify-content: flex-end; align-items: center; gap: 16px; margin-top: 8px; font-size: 13px; color: var(--muted); }
+#model { display: flex; align-items: center; }
+.footer-pick { padding: 1px 6px; border: 0; border-radius: 6px; background: none; color: var(--muted); }
+.footer-pick:hover:not(:disabled), .footer-pick[aria-expanded="true"] { background: var(--line); color: var(--text); }
+.footer-pick:disabled { opacity: 1; cursor: default; }
+/* A small menu above the footer for picking a model or thinking level. */
+.picker { position: fixed; z-index: 30; color: var(--text); display: flex; flex-direction: column; width: 320px; max-height: min(420px, 60vh); padding: 6px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 8px 28px #0009; }
+.picker.narrow { width: 180px; }
+.picker input { margin: 0 0 6px; padding: 6px 9px; font: inherit; font-size: 13px; color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; outline: none; }
+.picker ul { list-style: none; margin: 0; padding: 0; overflow: auto; }
+.picker li { display: flex; gap: 8px; align-items: baseline; padding: 6px 9px; border-radius: 7px; font-size: 13px; cursor: pointer; }
+.picker li .picker-note { margin-left: auto; color: var(--muted); font-size: 12px; white-space: nowrap; }
+.picker li.selected { background: var(--line); }
+.picker li[aria-checked="true"]::after { content: '✓'; color: var(--accent); }
 #status { color: var(--muted); }
 .primary { background: var(--accent); color: #1f1e1d; font-weight: 700; border-color: transparent; }
 .actions { display: flex; gap: 8px; }
