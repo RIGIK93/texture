@@ -203,11 +203,12 @@ handle('rpc', (chatId, id, type, params = {}) => {
   for (const [key, value] of Object.entries(params)) {
     if (!allowed.includes(key) || typeof value !== 'string' || value.length > 10_000) throw Error('Invalid command parameter');
   }
-  if (type === 'switch_session' && !listedSessions.has(params.sessionPath)) throw Error('Unknown session');
+  if (type === 'switch_session' && !listedSessions.has(params.sessionPath) && !usageOpened.has(params.sessionPath)) throw Error('Unknown session');
   return send(chatId, { ...params, type, id });
 });
 // Chat history: Pi saves each folder's sessions as JSONL files in its session directory (see Pi's sessions.md).
 let listedSessions = new Set();
+const usageOpened = new Set(); // chats opened from the Usage tab, which may be older than the history list
 async function sessionRoot(cwd) {
   const agentDir = process.env.PI_CODING_AGENT_DIR || join(homedir(), '.pi', 'agent');
   let dir = process.env.PI_CODING_AGENT_SESSION_DIR;
@@ -368,6 +369,89 @@ handle('showPackagePath', path => {
   return { action: 'reveal', path };
 });
 
+// Usage: Pi saves each reply's tokens and cost in the session files, so adding them up needs no network or keys.
+// Every folder's sessions are read (subagent runs are sessions nested under their parent chat's folder), each file
+// once until it changes. A fork copies its original's replies with the same ids and times, so each counts once.
+const usageFiles = new Map(); // path -> { mtimeMs, size, parsed }
+async function sessionsDir() {
+  const agentDir = process.env.PI_CODING_AGENT_DIR || join(homedir(), '.pi', 'agent');
+  let dir = process.env.PI_CODING_AGENT_SESSION_DIR;
+  if (!dir) try { dir = JSON.parse(await readFile(join(agentDir, 'settings.json'), 'utf8')).sessionDir; } catch {}
+  return dir && isAbsolute(dir) ? dir : join(agentDir, 'sessions');
+}
+async function findSessionFiles(dir, depth = 0, found = []) {
+  if (depth > 6 || found.length > 20_000) return found;
+  let entries;
+  try { entries = await readdir(dir, { withFileTypes: true }); } catch { return found; }
+  for (const entry of entries) {
+    const path = join(dir, entry.name);
+    if (entry.isDirectory()) await findSessionFiles(path, depth + 1, found);
+    else if (entry.isFile() && entry.name.endsWith('.jsonl')) found.push(path);
+  }
+  return found;
+}
+function parseUsage(text) {
+  const parsed = { replies: [] };
+  for (const line of text.split('\n')) {
+    if (!line.startsWith('{"type":"session"') && !line.includes('"usage"') && !line.includes('"session_info"') && !(parsed.title == null && line.includes('"role":"user"'))) continue;
+    let entry;
+    try { entry = JSON.parse(line); } catch { continue; }
+    if (entry.type === 'session') Object.assign(parsed, { cwd: entry.cwd, started: Date.parse(entry.timestamp) || 0 });
+    else if (entry.type === 'session_info' && entry.name) parsed.name = entry.name;
+    else if (entry.type === 'message' && entry.message?.role === 'user' && parsed.title == null) parsed.title = sessionText(entry.message.content).replace(/\s+/g, ' ').trim().slice(0, 120);
+    else if (entry.type === 'message' && entry.message?.role === 'assistant' && entry.message.usage) {
+      const { usage: u, provider, model } = entry.message;
+      parsed.replies.push([entry.id + '|' + entry.timestamp, Date.parse(entry.timestamp) || entry.message.timestamp || 0,
+        // A negative cost is not a charge: OpenRouter lists variable-price routes (like openrouter/auto) at -1 per token.
+        Number.isFinite(u.cost?.total) && u.cost.total >= 0 ? u.cost.total : null, u.input ?? 0, u.output ?? 0, u.cacheRead ?? 0, u.cacheWrite ?? 0, (provider ?? '?') + '/' + (model ?? '?')]);
+    }
+  }
+  return parsed;
+}
+handle('usage', async () => {
+  const root = await sessionsDir();
+  const files = await findSessionFiles(root);
+  const known = new Set(files);
+  const sessions = [];
+  await Promise.all(files.map(async path => {
+    const info = await stat(path).catch(() => null);
+    if (!info) return;
+    let cached = usageFiles.get(path);
+    if (!cached || cached.mtimeMs !== info.mtimeMs || cached.size !== info.size) {
+      cached = { mtimeMs: info.mtimeMs, size: info.size, parsed: parseUsage(await readFile(path, 'utf8').catch(() => '')) };
+      usageFiles.set(path, cached);
+    }
+    // A subagent run lives in a folder named after its parent session's file.
+    let parent;
+    for (let dir = resolve(path, '..'); dir.startsWith(root + sep) && !parent; dir = resolve(dir, '..')) if (known.has(dir + '.jsonl')) parent = dir + '.jsonl';
+    sessions.push({ path, parent, ...cached.parsed });
+  }));
+  for (const path of usageFiles.keys()) if (!known.has(path)) usageFiles.delete(path);
+  // Originals before their forks, so a copied reply is credited to the chat where it happened.
+  sessions.sort((a, b) => (a.started ?? 0) - (b.started ?? 0) || a.path.localeCompare(b.path));
+  const seen = new Set(), models = [], modelIndex = new Map(), replies = [], out = [];
+  for (const session of sessions) {
+    const index = out.length;
+    out.push({ path: session.path, parent: session.parent, cwd: session.cwd, label: session.name || session.title || 'Untitled chat', started: session.started });
+    for (const [key, t, cost, input, output, cacheRead, cacheWrite, model] of session.replies) {
+      if (seen.has(key)) continue;
+      seen.add(key);
+      if (!modelIndex.has(model)) { modelIndex.set(model, models.length); models.push(model); }
+      replies.push([t, cost, input, output, cacheRead, cacheWrite, modelIndex.get(model), index]);
+    }
+  }
+  return { root, sessions: out, models, replies };
+});
+handle('openSessionFile', async path => {
+  if (typeof path !== 'string' || !usageFiles.has(path)) throw Error('Unknown session');
+  const { cwd } = usageFiles.get(path).parsed;
+  if (!cwd) throw Error('This session has no folder');
+  const switched = cwd !== workspace;
+  if (switched) setWorkspace(cwd);
+  usageOpened.add(path);
+  return { cwd, switched };
+});
+
 if (smoke) handle('smokeDataDir', () => app.getPath('userData'));
 if (smoke) handle('smokeFrame', async () => {
   const frame = win.webContents.mainFrame.frames.find(frame => frame.url.startsWith('texture-artifact://preview/'));
@@ -461,7 +545,20 @@ async function writeSmokeSession(cwd) {
     { type: 'message', id: 'a6', parentId: 'a5', timestamp: at, message: { role: 'user', content: 'Second question', timestamp: ms } },
     { type: 'message', id: 'a7', parentId: 'a6', timestamp: at, message: { role: 'assistant', content: [{ type: 'text', text: 'Second answer.' }], api: 'x', provider: 'x', model: 'x', usage: {}, stopReason: 'stop', timestamp: ms } },
   ];
-  await writeFile(join(dir, 'fixture.jsonl'), lines.map(line => JSON.stringify(line)).join('\n') + '\n');
+  // Costs for the Usage tab: 0.10 + 0.25 in the chat, 0.05 in a subagent run under it, and a fork that copies the
+  // first costed reply (same id and time), which must not count twice.
+  lines[4].message.usage = { input: 100, output: 20, cacheRead: 0, cacheWrite: 0, cost: { total: 0.1 } };
+  lines[7].message.usage = { input: 200, output: 40, cacheRead: 500, cacheWrite: 0, cost: { total: 0.25 } };
+  const jsonl = list => list.map(line => JSON.stringify(line)).join('\n') + '\n';
+  await writeFile(join(dir, 'fixture.jsonl'), jsonl(lines));
+  const later = new Date(Date.now() - 1_800_000).toISOString();
+  const other = await sessionRoot('/tmp/texture-smoke-other'); // another folder, so the chat history test is unaffected
+  await mkdir(other, { recursive: true });
+  await writeFile(join(other, 'fixture-copy.jsonl'), jsonl([{ ...lines[0], id: randomUUID(), timestamp: later, cwd: '/tmp/texture-smoke-other', parentSession: join(dir, 'fixture.jsonl') }, ...lines.slice(1, 5)]));
+  await mkdir(join(dir, 'fixture', 'run-0'), { recursive: true });
+  await writeFile(join(dir, 'fixture', 'run-0', 'session.jsonl'), jsonl([{ ...lines[0], id: randomUUID() },
+    { type: 'message', id: 's1', parentId: null, timestamp: at, message: { role: 'assistant', content: [{ type: 'text', text: 'Sub.' }], provider: 'x', model: 'y', usage: { input: 10, output: 5, cost: { total: 0.05 } }, stopReason: 'stop', timestamp: ms } },
+    { type: 'message', id: 's2', parentId: 's1', timestamp: at, message: { role: 'assistant', content: [{ type: 'text', text: 'Unpriced.' }], provider: 'x', model: 'y', usage: { input: 10, output: 5, cost: { total: -15 } }, stopReason: 'stop', timestamp: ms } }]));
 }
 
 // The packages test installs a local fixture package into a throwaway Pi config folder, never your own.

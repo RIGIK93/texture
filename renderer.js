@@ -508,7 +508,7 @@ function createChat() {
   return chat;
 }
 function activate(chat) {
-  showPackages(false);
+  showView(null);
   if (active === chat) return;
   if (active) {
     Object.assign(active, { draft: prompt.value, attachments, scrollTop: scroll.scrollTop, pinned });
@@ -593,15 +593,15 @@ function renderHistory() {
   const rows = sessions.map(s => ({ ...s, label: s.name || s.title || 'Untitled chat', chat: open.find(c => c.sessionFile === s.path) }));
   for (const chat of open) if (!rows.some(row => row.chat === chat)) rows.unshift({ label: chat.title || 'New chat', chat });
   // The top bar and window title name what is in front: the chat, or Packages.
-  const shown = packagesOpen ? 'Packages' : rows.find(row => row.chat && row.chat === active)?.label ?? 'Texture';
+  const shown = view ? viewTitles[view] : rows.find(row => row.chat && row.chat === active)?.label ?? 'Texture';
   $('chat-title').textContent = shown;
-  $('rename').disabled = packagesOpen || !active?.ready || !!active?.opening;
+  $('rename').disabled = !!view || !active?.ready || !!active?.opening;
   $('rename').title = $('rename').disabled ? shown : 'Rename “' + shown + '”';
   document.title = shown === 'Texture' ? 'Texture · Pi' : shown + ' · Texture';
   $('history').replaceChildren(...rows.map(row => {
     const li = document.createElement('li');
     const button = document.createElement('button');
-    const current = row.chat && row.chat === active && !packagesOpen;
+    const current = row.chat && row.chat === active && !view;
     button.type = 'button';
     button.className = 'side-item' + (current ? ' active' : '');
     button.title = row.title ?? row.label;
@@ -1010,7 +1010,7 @@ $('folder').onclick = async () => {
 };
 // A new chat gets its own Pi, so the one you leave can keep working.
 $('new').onclick = () => {
-  showPackages(false);
+  showView(null);
   if (active && !active.busy && !active.opening && !active.el.childElementCount) return prompt.focus(); // already on an empty chat
   activate(createChat());
 };
@@ -1044,17 +1044,23 @@ $('rename').onclick = () => {
 };
 
 // Packages: what Pi loads for you, each extension, skill and prompt switchable, and the catalog to add more.
-let packagesOpen = false, installed, catalogQuery;
-function showPackages(open) {
-  if (packagesOpen === open) return;
-  packagesOpen = open;
-  $('packages').hidden = !open;
-  $('scroll').hidden = $('composer').parentElement.hidden = open;
-  $('packages-nav').classList.toggle('active', open);
-  if (open) { loadInstalled(); if ($('catalog').hidden) $('installed-filter').focus(); }
+// The sidebar's Packages and Usage open in place of the chat; picking a chat or New chat goes back.
+let view = null, installed, catalogQuery;
+const viewTitles = { packages: 'Packages', usage: 'Usage' };
+function showView(name) {
+  if (view === name) return;
+  view = name;
+  for (const other of Object.keys(viewTitles)) {
+    $(other).hidden = other !== name;
+    $(other + '-nav').classList.toggle('active', other === name);
+  }
+  $('scroll').hidden = $('composer').parentElement.hidden = !!name;
+  if (name === 'packages') { loadInstalled(); if ($('catalog').hidden) $('installed-filter').focus(); }
+  if (name === 'usage') loadUsage();
   renderHistory();
 }
-$('packages-nav').onclick = () => showPackages(true);
+$('packages-nav').onclick = () => showView('packages');
+$('usage-nav').onclick = () => showView('usage');
 function packageTab(name) {
   for (const tab of ['installed', 'catalog']) {
     $(tab).hidden = tab !== name;
@@ -1223,6 +1229,122 @@ $('source-install').onsubmit = event => {
   if (!source) return $('source').focus();
   installSource(source).then(() => { if (!$('packages-status').classList.contains('error')) $('source').value = ''; });
 };
+
+// Usage: what your Pi sessions cost, added up from the cost Pi saved with each reply (see main.cjs).
+let usage, usageRange = '30d';
+const dayMs = 86_400_000;
+const startOfDay = t => { const d = new Date(t); d.setHours(0, 0, 0, 0); return d.getTime(); };
+async function loadUsage() {
+  $('usage-status').textContent = usage ? '' : 'Adding up your sessions…';
+  try { usage = await pi.usage(); renderUsage(); }
+  catch (err) { $('usage-status').textContent = (err.message ?? String(err)).replace(/^Error invoking remote method '[^']+': (?:Error: )?/, ''); }
+}
+for (const button of document.querySelectorAll('#usage-ranges button')) {
+  button.onclick = () => { usageRange = button.dataset.range; renderUsage(); };
+}
+$('usage-refresh').onclick = loadUsage;
+const tokens = n => n >= 1e9 ? (n / 1e9).toFixed(1) + 'B' : short(n);
+function usageTable(title, head, rows) {
+  const section = document.createElement('section');
+  const h2 = document.createElement('h2'); h2.textContent = title;
+  const table = document.createElement('table'); table.className = 'usage-table';
+  const tr = document.createElement('tr');
+  const numeric = i => rows.length && typeof rows[0][i] === 'string' && /^[$\d–]/.test(rows[0][i]);
+  head.forEach((text, i) => { const th = document.createElement('th'); th.textContent = text; if (numeric(i)) th.className = 'num'; tr.append(th); });
+  table.append(tr);
+  for (const row of rows) {
+    const tr = document.createElement('tr');
+    for (const cell of row) {
+      const td = document.createElement('td');
+      if (cell instanceof Node) td.append(cell); else { td.textContent = cell; if (/^[$\d–]/.test(cell)) td.className = 'num'; }
+      tr.append(td);
+    }
+    table.append(tr);
+  }
+  if (!rows.length) { const p = document.createElement('p'); p.className = 'package-empty'; p.textContent = 'Nothing in this period.'; section.append(h2, p); }
+  else section.append(h2, table);
+  return section;
+}
+function renderUsage() {
+  if (!usage) return;
+  for (const button of document.querySelectorAll('#usage-ranges button')) button.setAttribute('aria-selected', String(button.dataset.range === usageRange));
+  const now = Date.now(), today = startOfDay(now);
+  const first = usage.replies.reduce((min, r) => Math.min(min, r[0] || min), now);
+  const from = { today, '7d': today - 6 * dayMs, '30d': today - 29 * dayMs, all: startOfDay(first) }[usageRange];
+  const replies = usage.replies.filter(r => r[0] >= from);
+  const sum = i => replies.reduce((total, r) => total + (r[i] ?? 0), 0);
+  const cost = sum(1), unknown = replies.filter(r => r[1] == null).length;
+  $('usage-status').textContent = unknown ? fmt(unknown) + (unknown === 1 ? ' reply has' : ' replies have') + ' no known cost (the provider did not report one) and count as $0.' : '';
+  // Headline numbers.
+  const tiles = [
+    ['Cost', money(cost)],
+    ['Replies', fmt(replies.length)],
+    ['Tokens in', tokens(sum(2))],
+    ['Tokens out', tokens(sum(3))],
+    ['Cache read', tokens(sum(4))],
+  ];
+  $('usage-tiles').replaceChildren(...tiles.map(([label, value]) => {
+    const tile = document.createElement('div'); tile.className = 'usage-tile';
+    const v = document.createElement('strong'); v.textContent = value;
+    const l = document.createElement('span'); l.textContent = label;
+    tile.append(v, l);
+    return tile;
+  }));
+  // Cost over time: hours for today, days otherwise (weeks past 120 days), one bar each.
+  const step = usageRange === 'today' ? 3_600_000 : (now - from) / dayMs > 120 ? 7 * dayMs : dayMs;
+  const count = Math.max(1, Math.ceil((usageRange === 'today' ? today + dayMs - from : now - from + 1) / step));
+  const buckets = Array.from({ length: count }, (_, i) => ({ start: from + i * step, cost: 0, replies: 0 }));
+  for (const r of replies) { const b = buckets[Math.min(count - 1, Math.floor((r[0] - from) / step))]; b.cost += r[1] ?? 0; b.replies++; }
+  const max = Math.max(...buckets.map(b => b.cost), 0);
+  const when = b => step === 3_600_000 ? new Date(b.start).toLocaleTimeString([], { hour: 'numeric' })
+    : (step > dayMs ? 'Week of ' : '') + new Date(b.start).toLocaleDateString([], { month: 'short', day: 'numeric' });
+  const chart = $('usage-chart');
+  chart.replaceChildren(...buckets.map(b => {
+    const bar = document.createElement('div'); bar.className = 'usage-bar';
+    bar.style.setProperty('--h', (max ? b.cost / max * 100 : 0) + '%');
+    bar.dataset.label = when(b) + ' · ' + money(b.cost) + ' · ' + fmt(b.replies) + (b.replies === 1 ? ' reply' : ' replies');
+    bar.setAttribute('aria-label', bar.dataset.label);
+    bar.onmouseenter = () => { $('usage-readout').textContent = bar.dataset.label; };
+    return bar;
+  }));
+  chart.onmouseleave = () => { $('usage-readout').textContent = max ? 'Highest: ' + money(max) + ' · hover a bar for its day' : 'No cost in this period'; };
+  chart.onmouseleave();
+  $('usage-axis').replaceChildren(...[buckets[0], buckets[count - 1]].map(b => { const s = document.createElement('span'); s.textContent = when(b); return s; }));
+  // By model, by folder, and the chats that cost most (a chat's subagent runs count toward it).
+  const group = key => {
+    const totals = new Map();
+    for (const r of replies) { const k = key(r); const t = totals.get(k) ?? { cost: 0, replies: 0, tokens: 0 }; t.cost += r[1] ?? 0; t.replies++; t.tokens += r[2] + r[3]; totals.set(k, t); }
+    return [...totals].sort((a, b) => b[1].cost - a[1].cost);
+  };
+  const owner = i => { const s = usage.sessions[i]; return s.parent ? usage.sessions.findIndex(p => p.path === s.parent) : i; };
+  const share = c => cost ? Math.round(c / cost * 100) + '%' : '–';
+  const home = /^\/(?:home|Users)\/[^/]+/;
+  // Pi records some models as provider/provider/model; show each once as provider/model.
+  const models = group(r => usage.models[r[6]].replace(/^([^/]+)\/\1\//, '$1/')).map(([m, t]) => [m, money(t.cost), share(t.cost), fmt(t.replies), tokens(t.tokens)]);
+  const folders = group(r => usage.sessions[r[7]].cwd ?? 'Unknown').slice(0, 12).map(([cwd, t]) => [cwd.replace(home, '~'), money(t.cost), share(t.cost), fmt(t.replies)]);
+  const top = group(r => owner(r[7])).slice(0, 10).map(([i, t]) => {
+    const s = usage.sessions[i] ?? {};
+    const open = document.createElement('button'); open.type = 'button'; open.className = 'usage-open'; open.textContent = s.label ?? 'Unknown';
+    open.title = 'Open this chat · ' + (s.cwd ?? '');
+    open.disabled = !s.path || i < 0;
+    open.onclick = () => openUsageChat(s.path);
+    return [open, (s.cwd ?? '').replace(home, '~'), money(t.cost), fmt(t.replies)];
+  });
+  $('usage-tables').replaceChildren(
+    usageTable('By model', ['Model', 'Cost', 'Share', 'Replies', 'Tokens'], models),
+    usageTable('By folder', ['Folder', 'Cost', 'Share', 'Replies'], folders),
+    usageTable('Chats that cost most', ['Chat', 'Folder', 'Cost', 'Replies'], top));
+}
+// Opens a chat from the Usage tab, switching folders first if it belongs to another one.
+async function openUsageChat(path) {
+  if ([...chats.values()].some(c => c.busy)) return $('usage-status').textContent = 'Wait for running chats to finish before opening a chat from another folder.';
+  try {
+    const { cwd, switched } = await pi.openSessionFile(path);
+    if (switched) for (let i = 0; i < 100 && $('cwd').textContent !== cwd; i++) await new Promise(resolve => setTimeout(resolve, 20));
+    const open = [...chats.values()].find(c => c.sessionFile === path);
+    if (open) activate(open); else await openSaved(path);
+  } catch (err) { $('usage-status').textContent = (err.message ?? String(err)).replace(/^Error invoking remote method '[^']+': (?:Error: )?/, ''); }
+}
 
 const dialog = $('extension-dialog');
 const dialogs = [];

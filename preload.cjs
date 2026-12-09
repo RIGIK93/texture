@@ -22,6 +22,8 @@ contextBridge.exposeInMainWorld('pi', {
   removePackage: source => ipcRenderer.invoke('pi:removePackage', source),
   searchPackages: query => ipcRenderer.invoke('pi:searchPackages', query),
   showPackagePath: path => ipcRenderer.invoke('pi:showPackagePath', path),
+  usage: () => ipcRenderer.invoke('pi:usage'),
+  openSessionFile: path => ipcRenderer.invoke('pi:openSessionFile', path),
   reply: (chatId, id, value) => ipcRenderer.invoke('pi:reply', chatId, id, value),
   onEvent: callback => { listener = callback; ipcRenderer.on('pi:event', (_event, record) => callback(record)); },
 });

@@ -20,6 +20,7 @@
       <button id="new" class="nav-item" disabled><span class="icon">+</span>New chat</button>
       <button id="folder" class="nav-item"><span class="icon">▤</span>Open folder</button>
       <button id="packages-nav" class="nav-item"><span class="icon">⧉</span>Packages</button>
+      <button id="usage-nav" class="nav-item"><span class="icon">$</span>Usage</button>
     </nav>
     <div class="side-group">
       <div class="group-label" id="cwd"></div>
@@ -49,6 +50,23 @@
           <form id="source-install" class="package-row-form"><input id="source" placeholder="Or install from npm:name, git:github.com/user/repo, a URL or a path" aria-label="Package source"><button>Install</button></form>
           <ul id="catalog-list" class="catalog-list"></ul>
         </section>
+      </div>
+    </main>
+    <main id="usage" class="view" hidden>
+      <div class="column">
+        <header class="packages-head usage-head"><div><h1>Usage</h1><p class="muted">What your Pi sessions cost, from the cost Pi saved with each reply.</p></div><button id="usage-refresh" type="button">Refresh</button></header>
+        <div id="usage-ranges" class="package-tabs" role="tablist" aria-label="Period">
+          <button role="tab" data-range="today">Today</button><button role="tab" data-range="7d">7 days</button><button role="tab" data-range="30d">30 days</button><button role="tab" data-range="all">All time</button>
+        </div>
+        <p id="usage-status" class="packages-status" role="status"></p>
+        <div id="usage-tiles" class="usage-tiles"></div>
+        <figure class="usage-figure">
+          <figcaption id="usage-readout" class="usage-readout"></figcaption>
+          <div id="usage-chart" class="usage-chart" role="img" aria-label="Cost over time"></div>
+          <div id="usage-axis" class="usage-axis"></div>
+        </figure>
+        <div id="usage-tables"></div>
+        <p class="usage-note muted">Counts saved sessions in every folder, including subagent runs; forks count only what was new in them. Costs are what the provider reported, or Pi's estimate when it didn't.</p>
       </div>
     </main>
     <main id="scroll">
