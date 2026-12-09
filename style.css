@@ -255,3 +255,11 @@ dialog input, dialog textarea, dialog select { width: 100%; font: inherit; }
 .usage-open { max-width: 100%; padding: 0; border: 0; background: none; font-size: 13px; color: var(--text); text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .usage-open:hover:not(:disabled) { color: var(--accent); text-decoration: underline; }
 .usage-note { margin-top: 22px; font-size: 12px; }
+
+/* Scrollbars: thin, rounded and quiet, no arrow buttons; brighter while hovered or dragged. */
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: transparent; }
+::-webkit-scrollbar-button { display: none; width: 0; height: 0; }
+::-webkit-scrollbar-thumb { background: #4a4a46; background-clip: padding-box; border: 3px solid transparent; border-radius: 10px; min-height: 36px; }
+::-webkit-scrollbar-thumb:hover { background-color: #6a6a64; }
+::-webkit-scrollbar-thumb:active { background-color: #85837b; }

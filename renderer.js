@@ -53,7 +53,10 @@ function sanitizePage(source) {
   // Reports the content height so the frame in the chat can fit it.
   const sizer = document.createElement('script');
   sizer.textContent = "new ResizeObserver(() => parent.postMessage({ textureHeight: Math.ceil(document.documentElement.getBoundingClientRect().height) }, '*')).observe(document.documentElement);";
-  page.head.prepend(policy);
+  // Texture's thin scrollbars, in a grey that suits light and dark pages; first in <head>, so the page's own styles win.
+  const scrollbars = document.createElement('style');
+  scrollbars.textContent = '::-webkit-scrollbar{width:10px;height:10px}::-webkit-scrollbar-track,::-webkit-scrollbar-corner{background:transparent}::-webkit-scrollbar-button{display:none;width:0;height:0}::-webkit-scrollbar-thumb{background:rgba(128,128,128,.45);background-clip:padding-box;border:3px solid transparent;border-radius:10px;min-height:36px}::-webkit-scrollbar-thumb:hover{background-color:rgba(128,128,128,.7)}';
+  page.head.prepend(policy, scrollbars);
   page.head.append(sizer);
   return '<!doctype html>' + page.documentElement.outerHTML;
 }
