@@ -47,11 +47,20 @@
       "category": "Development",
       "executableName": "texture",
       "synopsis": "Desktop app for the Pi coding agent",
-      "syncDesktopName": true
+      "syncDesktopName": true,
+      "desktop": {
+        "entry": {
+          "Icon": "io.github.rigik93.texture"
+        }
+      }
     },
     "deb": {
       "packageCategory": "devel",
-      "priority": "optional"
+      "priority": "optional",
+      "fpm": [
+        "icon.svg=/usr/share/icons/hicolor/scalable/apps/io.github.rigik93.texture.svg",
+        "icon.png=/usr/share/icons/hicolor/512x512/apps/io.github.rigik93.texture.png"
+      ]
     },
     "publish": null
   },
