@@ -1,0 +1,26 @@
+const { contextBridge, ipcRenderer } = require('electron');
+
+let listener;
+contextBridge.exposeInMainWorld('pi', {
+  folder: () => ipcRenderer.invoke('pi:folder'),
+  openChat: chatId => ipcRenderer.invoke('pi:openChat', chatId),
+  closeChat: chatId => ipcRenderer.invoke('pi:closeChat', chatId),
+  prompt: (chatId, message, images) => ipcRenderer.invoke('pi:prompt', chatId, message, images),
+  pickFiles: () => ipcRenderer.invoke('pi:pickFiles'),
+  abort: chatId => ipcRenderer.invoke('pi:abort', chatId),
+  files: () => ipcRenderer.invoke('pi:files'),
+  resolvePaths: tokens => ipcRenderer.invoke('pi:resolvePaths', tokens),
+  openPath: target => ipcRenderer.invoke('pi:openPath', target),
+  openExternal: url => ipcRenderer.invoke('pi:openExternal', url),
+  sessions: () => ipcRenderer.invoke('pi:sessions'),
+  rpc: (chatId, id, type, params) => ipcRenderer.invoke('pi:rpc', chatId, id, type, params),
+  artifact: (source, name) => ipcRenderer.invoke('pi:artifact', source, name),
+  openArtifact: (name, title) => ipcRenderer.invoke('pi:openArtifact', name, title),
+  reply: (chatId, id, value) => ipcRenderer.invoke('pi:reply', chatId, id, value),
+  onEvent: callback => { listener = callback; ipcRenderer.on('pi:event', (_event, record) => callback(record)); },
+});
+if (process.argv.includes('--smoke-test')) {
+  contextBridge.exposeInMainWorld('$$onEventForSmoke', event => listener?.(event));
+  contextBridge.exposeInMainWorld('$$smokeDataDir', () => ipcRenderer.invoke('pi:smokeDataDir'));
+  contextBridge.exposeInMainWorld('$$smokeFrameHTML', () => ipcRenderer.invoke('pi:smokeFrame'));
+}

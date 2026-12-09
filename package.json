@@ -1,0 +1,20 @@
+{
+  "name": "texture",
+  "version": "0.1.0",
+  "license": "MIT",
+  "private": true,
+  "main": "main.cjs",
+  "scripts": {
+    "start": "electron .",
+    "test": "electron . --smoke-test",
+    "logo": "python3 tools/make-logo.py icon.svg index.html && electron tools/render-icon.cjs"
+  },
+  "dependencies": {
+    "dompurify": "3.5.1",
+    "katex": "0.19.1",
+    "marked": "18.4.1"
+  },
+  "devDependencies": {
+    "electron": "45.6.1"
+  }
+}

@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Interactive Binary Search Tree</title>
+<style>
+  body { font-family: system-ui, sans-serif; background: #0f1115; color: #e6e6e6; margin: 0; padding: 16px; text-align: center; }
+  form { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin-bottom: 8px; }
+  input, button { font: inherit; padding: 6px 12px; border-radius: 6px; border: 1px solid #30363d; background: #161b22; color: inherit; }
+  input { width: 90px; }
+  button { cursor: pointer; }
+  button:hover, button:focus-visible { border-color: #58a6ff; }
+  svg { max-width: 100%; height: auto; }
+  #msg { color: #9aa4b2; font-size: 14px; min-height: 1.4em; }
+  line { stroke: #4b5563; stroke-width: 2; }
+  .node circle { fill: #1f6feb; stroke: #58a6ff; stroke-width: 2; transition: fill .2s; }
+  .node { cursor: pointer; }
+  .node.path circle { fill: #9e6a03; stroke: #d29922; }
+  .node.found circle { fill: #238636; stroke: #3fb950; }
+  .node text { fill: #fff; font: 600 15px system-ui, sans-serif; text-anchor: middle; dominant-baseline: central; pointer-events: none; }
+</style>
+</head>
+<body>
+<form id="controls">
+  <label for="value" class="sr">Value</label>
+  <input id="value" type="number" required placeholder="e.g. 42">
+  <button value="insert">Insert</button>
+  <button value="delete">Delete</button>
+  <button value="search">Search</button>
+  <button value="random" formnovalidate>Random</button>
+  <button value="reset" formnovalidate>Reset</button>
+</form>
+<svg id="tree" role="img" aria-label="Binary search tree"></svg>
+<p id="msg" role="status"></p>
+<p id="order" style="color:#9aa4b2;font-size:13px"></p>
+<script>
+const NS = 'http://www.w3.org/2000/svg';
+const svg = document.getElementById('tree'), msg = document.getElementById('msg'), input = document.getElementById('value');
+let root = null;
+
+function insert(node, v) {
+  if (!node) return { v, l: null, r: null };
+  if (v < node.v) node.l = insert(node.l, v);
+  else if (v > node.v) node.r = insert(node.r, v);
+  return node;
+}
+function remove(node, v) {
+  if (!node) return null;
+  if (v < node.v) node.l = remove(node.l, v);
+  else if (v > node.v) node.r = remove(node.r, v);
+  else {
+    if (!node.l) return node.r;
+    if (!node.r) return node.l;
+    let s = node.r; while (s.l) s = s.l;   // in-order successor
+    node.v = s.v; node.r = remove(node.r, s.v);
+  }
+  return node;
+}
+function has(v) { let n = root; while (n && n.v !== v) n = v < n.v ? n.l : n.r; return !!n; }
+function searchPath(v) {
+  const path = []; let n = root;
+  while (n) { path.push(n.v); if (n.v === v) return { path, found: true }; n = v < n.v ? n.l : n.r; }
+  return { path, found: false };
+}
+function inorder(n, out = []) { if (n) { inorder(n.l, out); out.push(n.v); inorder(n.r, out); } return out; }
+
+function el(tag, attrs, parent) {
+  const e = document.createElementNS(NS, tag);
+  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  parent.appendChild(e); return e;
+}
+
+// x from in-order position, y from depth: never overlaps.
+function draw(path = [], found) {
+  svg.textContent = '';
+  const pos = new Map(); let i = 0, depth = 0;
+  (function place(n, d) { if (!n) return; place(n.l, d + 1); pos.set(n, { x: 40 + i++ * 56, y: 40 + d * 80 }); depth = Math.max(depth, d); place(n.r, d + 1); })(root, 0);
+  const w = Math.max(720, 80 + (i - 1) * 56), h = 80 + depth * 80;
+  svg.setAttribute('viewBox', `0 0 ${w} ${h}`); svg.setAttribute('width', w); svg.setAttribute('height', h);
+  const edges = el('g', {}, svg), nodes = el('g', {}, svg);
+  for (const [n, p] of pos) {
+    for (const c of [n.l, n.r]) if (c) { const q = pos.get(c); el('line', { x1: p.x, y1: p.y, x2: q.x, y2: q.y }, edges); }
+    const g = el('g', { class: 'node' + (n.v === found ? ' found' : path.includes(n.v) ? ' path' : '') }, nodes);
+    el('circle', { cx: p.x, cy: p.y, r: 22 }, g);
+    el('text', { x: p.x, y: p.y }, g).textContent = n.v;
+    g.onclick = () => { input.value = n.v; input.focus(); };
+  }
+  if (!root) el('text', { x: w / 2, y: 40, fill: '#9aa4b2', 'text-anchor': 'middle' }, svg).textContent = 'Empty tree — insert a value';
+  document.getElementById('order').textContent = root ? 'In-order: ' + inorder(root).join(' ') : '';
+}
+
+function reset() { root = null; [50, 30, 70, 20, 40, 60, 80, 35, 45].forEach(v => root = insert(root, v)); }
+
+document.getElementById('controls').onsubmit = e => {
+  e.preventDefault();
+  const action = e.submitter.value, v = Number(input.value);
+  if (action === 'reset') { reset(); msg.textContent = 'Reset to the starting tree.'; return draw(); }
+  if (action === 'random') {
+    root = null; const n = 7 + Math.floor(Math.random() * 6);
+    while (inorder(root).length < n) root = insert(root, 1 + Math.floor(Math.random() * 99));
+    msg.textContent = `Random tree with ${n} values.`; return draw();
+  }
+  if (input.value === '' || !Number.isFinite(v)) { msg.textContent = 'Enter a number first.'; return; }
+  if (action === 'insert') {
+    if (has(v)) { msg.textContent = `${v} is already in the tree.`; return draw(searchPath(v).path, v); }
+    root = insert(root, v); const { path } = searchPath(v);
+    msg.textContent = `Inserted ${v} (path: ${path.join(' → ')}).`; draw(path, v);
+  } else if (action === 'delete') {
+    if (!has(v)) { msg.textContent = `${v} is not in the tree.`; return draw(); }
+    root = remove(root, v); msg.textContent = `Deleted ${v}.`; draw();
+  } else {
+    const { path, found } = searchPath(v);
+    msg.textContent = found ? `Found ${v} in ${path.length} step(s): ${path.join(' → ')}.` : `${v} not found; checked ${path.join(' → ') || 'nothing'}.`;
+    draw(path, found ? v : undefined);
+  }
+  input.select();
+};
+
+reset(); draw();
+msg.textContent = 'Type a number and choose an action. Click a node to pick its value.';
+</script>
+</body>
+</html>

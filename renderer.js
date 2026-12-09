@@ -1,0 +1,1025 @@
+const $ = id => document.getElementById(id);
+const transcripts = $('transcript'), prompt = $('prompt'), scroll = $('scroll');
+let scrollFrame;
+// Pi's built-in CLI commands are not in get_commands; Texture runs the ones RPC supports itself.
+const builtins = [
+  { name: 'new', description: 'Start a new chat' },
+  { name: 'model', description: 'Select a model', hint: '[provider/model]' },
+  { name: 'thinking', description: 'Set the thinking level', hint: '[level]' },
+  { name: 'compact', description: 'Compact the context, optionally with instructions', hint: '[instructions]' },
+  { name: 'name', description: 'Set the session name, or show it', hint: '[name]' },
+  { name: 'session', description: 'Show session information and statistics' },
+  { name: 'fork', description: 'Start a new session from an earlier message' },
+  { name: 'clone', description: 'Duplicate the session at its current position' },
+  { name: 'copy', description: 'Copy the last reply to the clipboard' },
+  { name: 'export', description: 'Export the session as HTML', hint: '[path]' },
+].map(c => ({ ...c, source: 'texture' }));
+// These need Pi's terminal interface, so Texture lists them and explains where to run them.
+const terminalOnly = ['settings', 'scoped-models', 'login', 'logout', 'resume', 'tree', 'reload', 'import', 'share', 'bug', 'trust', 'mcp', 'llama', 'hotkeys', 'changelog', 'quit']
+  .map(name => ({ name, description: 'Run this in the pi terminal app', source: 'terminal' }));
+let piCommands = [], menuItems = [], menuIndex = 0;
+const argCache = new Map();
+
+const escapeHTML = text => text.replace(/[&<>]/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[char]);
+const markupExtensions = [{
+  name: 'page', level: 'block',
+  start: source => source.search(/^(?:<!doctype html>\s*)?<html\b/im),
+  tokenizer(source) {
+    const match = /^(?:<!doctype html>\s*)?<html\b[\s\S]*?<\/html>/i.exec(source);
+    if (match) return { type: 'page', raw: match[0] };
+  },
+  renderer: token => '<html-render data-source="' + encodeURIComponent(token.raw) + '"></html-render>\n',
+}];
+// Renders run their own scripts inside a sandboxed frame on a separate origin. The policy keeps them offline,
+// and this pass removes what could load outside content or replace the policy.
+function sanitizePage(source) {
+  const page = new DOMParser().parseFromString(source, 'text/html');
+  for (const element of page.querySelectorAll('base, link, meta[http-equiv], object, embed, applet, frame, frameset, iframe, script[src]')) {
+    element.remove();
+  }
+  for (const element of page.querySelectorAll('*')) {
+    for (const attribute of [...element.attributes]) {
+      const value = attribute.value.trim();
+      if (/^(?:srcdoc|action|formaction|ping)$/i.test(attribute.name) ||
+          (/^(?:href|xlink:href)$/i.test(attribute.name) && !value.startsWith('#')) ||
+          (/^(?:src|srcset|poster|background)$/i.test(attribute.name) && !/^(?:data|blob):/i.test(value))) {
+        element.removeAttribute(attribute.name);
+      }
+    }
+  }
+  const policy = document.createElement('meta');
+  policy.httpEquiv = 'Content-Security-Policy';
+  policy.content = "default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; media-src data: blob:; connect-src 'none'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'";
+  // Reports the content height so the frame in the chat can fit it.
+  const sizer = document.createElement('script');
+  sizer.textContent = "new ResizeObserver(() => parent.postMessage({ textureHeight: Math.ceil(document.documentElement.getBoundingClientRect().height) }, '*')).observe(document.documentElement);";
+  page.head.prepend(policy);
+  page.head.append(sizer);
+  return '<!doctype html>' + page.documentElement.outerHTML;
+}
+const pageURL = name => 'texture-artifact://preview/' + encodeURIComponent(name);
+
+function artifactCard(embed) {
+  const source = embed.dataset.source;
+  embed.removeAttribute('data-source');
+  const name = crypto.randomUUID() + '.html';
+  const title = embed.dataset.title || 'Untitled webpage';
+  const card = document.createElement('section');
+  card.className = 'artifact';
+  card.innerHTML = '<div class="artifact-bar"><strong class="artifact-name"></strong><span>WEBPAGE</span><button type="button" class="artifact-code">View HTML</button><button type="button" class="artifact-preview" hidden>Back to preview</button><button type="button" class="artifact-open">Open</button></div><div class="artifact-frame"><iframe title="" sandbox="allow-scripts"></iframe></div>';
+  card.querySelector('.artifact-name').textContent = title;
+  const iframe = card.querySelector('iframe');
+  const frame = card.querySelector('.artifact-frame');
+  iframe.title = title;
+  card.querySelector('.artifact-open').onclick = () => window.pi.openArtifact(name, title).catch(showError);
+  card.querySelector('.artifact-code').onclick = () => {
+    const code = document.createElement('pre');
+    code.className = 'artifact-source';
+    code.textContent = source;
+    frame.replaceWith(code);
+    card.querySelector('.artifact-code').hidden = true;
+    card.querySelector('.artifact-preview').hidden = false;
+  };
+  card.querySelector('.artifact-preview').onclick = () => {
+    card.querySelector('.artifact-source').replaceWith(frame);
+    card.querySelector('.artifact-code').hidden = false;
+    card.querySelector('.artifact-preview').hidden = true;
+  };
+  embed.replaceWith(card);
+  window.pi.artifact(sanitizePage(source), name).then(() => { iframe.src = pageURL(name); }).catch(showError);
+}
+
+// Fit each render to the height its page reports, within limits.
+addEventListener('message', event => {
+  const height = Number(event.data?.textureHeight);
+  if (!Number.isFinite(height)) return;
+  const iframe = [...document.querySelectorAll('.artifact iframe')].find(f => f.contentWindow === event.source);
+  if (!iframe) return;
+  iframe.parentElement.style.height = Math.min(Math.max(height, 60), 720) + 'px';
+  iframe.dataset.sized = 'true';
+});
+
+marked.use({
+  extensions: [...markupExtensions, {
+    name: 'latex', level: 'inline',
+    start: source => source.search(/\$|\\[([]/),
+    tokenizer(source) {
+      const match = /^(?:\$\$[\s\S]+?\$\$|\$(?!\$)[^\n$]+?\$|\\\([\s\S]+?\\\)|\\\[[\s\S]+?\\\])/.exec(source);
+      if (match) return { type: 'latex', raw: match[0] };
+    },
+    renderer: token => escapeHTML(token.raw),
+  }],
+  renderer: {
+    code: token => {
+      const match = /^(?:html|webpage)(?::(.+))?$/.exec(token.lang?.trim() ?? '');
+      if (!match) return false;
+      return '<html-render data-source="' + encodeURIComponent(token.text) + '" data-title="' + escapeHTML(match[1] ?? '') + '"></html-render>\n';
+    },
+  },
+});
+
+function rich(node, text) {
+  node.replaceChildren(DOMPurify.sanitize(marked.parse(text), {
+    RETURN_DOM_FRAGMENT: true,
+    ALLOWED_TAGS: ['html-render', 'a', 'article', 'aside', 'b', 'blockquote', 'br', 'caption', 'code', 'dd', 'del', 'details', 'div', 'dl', 'dt', 'em', 'figcaption', 'figure', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'hr', 'i', 'kbd', 'li', 'mark', 'ol', 'p', 'pre', 's', 'section', 'small', 'span', 'strong', 'sub', 'summary', 'sup', 'table', 'tbody', 'td', 'th', 'thead', 'tr', 'u', 'ul'],
+    ALLOWED_ATTR: ['colspan', 'rowspan', 'start', 'open', 'data-source', 'data-title', 'href', 'title'],
+    ALLOW_DATA_ATTR: false, ALLOW_ARIA_ATTR: false,
+  }));
+  for (const embed of node.querySelectorAll('html-render')) {
+    try { embed.dataset.source = decodeURIComponent(embed.dataset.source ?? ''); }
+    catch { embed.dataset.source = ''; }
+  }
+  renderMathInElement(node, {
+    delimiters: [
+      { left: '$$', right: '$$', display: true }, { left: '$', right: '$', display: false },
+      { left: '\\[', right: '\\]', display: true }, { left: '\\(', right: '\\)', display: false },
+    ],
+    trust: false, throwOnError: false,
+  });
+
+}
+
+// File paths in messages and tool details become links when they exist (relative to the project, absolute or ~/),
+// so documents Pi mentions open with a click. Inline code that is just a path counts too, e.g. `renderer.js:42`.
+const pathToken = /(?<![\w/~.-])(?:~\/|\.{1,2}\/|\/)?(?:[\w.+-][\w.@+-]*\/)*[\w.+-][\w.@+-]*(?::\d+(?::\d+)?)?/g; // @path refs link without the @
+function looksLikePath(token) {
+  const path = token.replace(/:\d+(?::\d+)?$/, '');
+  return path.length > 2 && /[A-Za-z]/.test(path) && !/^\d/.test(path) && !path.startsWith('//')
+    && ((path.includes('/') && path !== '/') || /\.[A-Za-z][A-Za-z0-9]{0,7}$/.test(path));
+}
+async function linkify(root) {
+  const found = [];
+  const skip = 'a, .katex, .artifact, .message-images, summary';
+  for (const code of root.querySelectorAll('code')) {
+    if (code.closest('pre') || code.closest(skip)) continue;
+    const token = code.textContent.trim();
+    if (looksLikePath(token) && !/\s/.test(token)) found.push({ element: code, token });
+  }
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
+    acceptNode: node => node.parentElement.closest(skip) || (node.parentElement.closest('code') && !root.matches('pre')) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT,
+  });
+  for (let node; (node = walker.nextNode());) {
+    for (const match of node.textContent.matchAll(pathToken)) {
+      const token = match[0].replace(/[.,;:!?)]+$/, m => /^:\d/.test(m) ? m : '');
+      if (looksLikePath(token)) found.push({ node, index: match.index, token });
+    }
+  }
+  if (!found.length) return;
+  const resolved = await pi.resolvePaths([...new Set(found.map(f => f.token))].slice(0, 400)).catch(() => ({}));
+  const link = (token, text) => {
+    const a = document.createElement('a');
+    a.className = 'file-link'; a.href = '#'; a.dataset.path = resolved[token]; a.title = resolved[token];
+    a.textContent = text;
+    return a;
+  };
+  for (const { element, token } of found.filter(f => f.element && resolved[f.token])) {
+    const a = link(token, '');
+    element.replaceWith(a);
+    a.append(element); // keeps the code styling inside the link
+  }
+  // Wrap matches in text nodes, last first so earlier offsets stay valid.
+  const byNode = new Map();
+  for (const f of found) if (f.node && resolved[f.token]) byNode.set(f.node, [...(byNode.get(f.node) ?? []), f]);
+  for (const [node, matches] of byNode) {
+    if (!node.parentNode) continue;
+    for (const { index, token } of matches.sort((a, b) => b.index - a.index)) {
+      const rest = node.splitText(index);
+      rest.splitText(token.length);
+      rest.replaceWith(link(token, token));
+    }
+  }
+}
+// Quote selected: selecting text in the chat in front shows a Quote button (or press Ctrl/Cmd+Shift+Q), which adds
+// the text to the message box as a Markdown quote with the cursor below it.
+const quoteButton = $('quote');
+function chatSelection() {
+  const selection = getSelection();
+  if (!active || selection.isCollapsed || !selection.rangeCount) return null;
+  const range = selection.getRangeAt(0);
+  if (!active.el.contains(range.commonAncestorContainer)) return null;
+  const text = selection.toString().replace(/ /g, ' ').trim();
+  return text ? { text, range } : null;
+}
+function placeQuoteButton() {
+  const found = chatSelection();
+  if (!found) { quoteButton.hidden = true; return; }
+  const rects = [...found.range.getClientRects()].filter(r => r.width || r.height);
+  const last = rects.at(-1) ?? found.range.getBoundingClientRect();
+  quoteButton.hidden = false;
+  const { width, height } = quoteButton.getBoundingClientRect();
+  const top = last.top - height - 8 < 60 ? last.bottom + 8 : last.top - height - 8;
+  quoteButton.style.left = Math.max(8, Math.min(last.right - width / 2, innerWidth - width - 8)) + 'px';
+  quoteButton.style.top = top + 'px';
+}
+function quoteSelection() {
+  const found = chatSelection();
+  if (!found || prompt.disabled) return false;
+  const quote = found.text.split('\n').map(line => line.trim() ? '> ' + line : '>').join('\n');
+  const before = prompt.value.replace(/\s+$/, '');
+  prompt.value = (before ? before + '\n\n' : '') + quote + '\n\n';
+  getSelection().removeAllRanges();
+  quoteButton.hidden = true;
+  prompt.focus();
+  prompt.setSelectionRange(prompt.value.length, prompt.value.length);
+  prompt.scrollTop = prompt.scrollHeight;
+  return true;
+}
+document.addEventListener('selectionchange', () => requestAnimationFrame(placeQuoteButton));
+scroll.addEventListener('scroll', () => { if (!quoteButton.hidden) placeQuoteButton(); });
+quoteButton.addEventListener('mousedown', event => event.preventDefault()); // keep the selection
+quoteButton.addEventListener('click', quoteSelection);
+document.addEventListener('keydown', event => {
+  if ((event.ctrlKey || event.metaKey) && event.shiftKey && event.key.toLowerCase() === 'q' && quoteSelection()) event.preventDefault();
+});
+
+// Every link in the chat opens outside Texture: web links in the browser, paths in their app.
+transcripts.addEventListener('click', event => {
+  const a = event.target.closest('a');
+  if (!a || !transcripts.contains(a)) return;
+  event.preventDefault();
+  const target = a.dataset.path ?? a.getAttribute('href') ?? '';
+  if (!target || target.startsWith('#')) return;
+  const opening = /^(?:https?:|mailto:)/i.test(target) ? pi.openExternal(target)
+    : /^[a-z][a-z0-9+.-]*:/i.test(target) && !/^file:/i.test(target) ? Promise.reject(Error('Texture does not open ' + target.split(':')[0] + ': links.'))
+    : pi.openPath(target);
+  opening.catch(err => error(err.message ?? String(err)));
+});
+
+// Stay at the bottom while the user is there, including when content already shown grows (an HTML render fitting
+// its height, a tool result opening); scrolling up stops following until they scroll back down.
+let pinned = true;
+scroll.addEventListener('scroll', () => { pinned = scroll.scrollHeight - scroll.scrollTop - scroll.clientHeight < 140; });
+function follow() {
+  if (scrollFrame || !pinned) return;
+  scrollFrame = requestAnimationFrame(() => { scrollFrame = null; scroll.scrollTop = scroll.scrollHeight; });
+}
+new ResizeObserver(follow).observe(transcripts);
+
+function item(label, kind, chat = active) {
+  if (chat === active) { follow(); $('welcome').hidden = true; }
+  const article = document.createElement('article');
+  const title = document.createElement('div');
+  const body = document.createElement('div');
+  article.className = 'message ' + kind;
+  title.className = 'message-label';
+  title.textContent = label;
+  body.className = 'message-body';
+  article.append(title, body);
+  chat.el.append(article);
+  return body;
+}
+
+function textOf(content) {
+  return typeof content === 'string' ? content : (content ?? []).filter(block => block.type === 'text').map(block => block.text).join('\n\n');
+}
+
+function controls() {
+  const chat = active ?? {};
+  prompt.disabled = !chat.ready || chat.opening;
+  $('send').disabled = !chat.ready || chat.busy || chat.opening;
+  $('attach').disabled = !chat.ready || chat.opening;
+  $('new').disabled = !active;
+  // Opening another folder stops every chat's Pi, so wait for running chats to finish.
+  $('folder').disabled = chat.opening || [...chats.values()].some(c => c.busy);
+  $('stop').hidden = !chat.ready || !chat.busy;
+  $('stop').disabled = false;
+  renderHistory();
+  $('status').textContent = chat.opening ? 'Opening…' : !chat.ready ? 'Connecting…' : chat.busy ? 'Working…' : 'Ready';
+}
+
+function clear(chat = active) {
+  chat.el.replaceChildren();
+  if (chat === active) $('welcome').hidden = false;
+  chat.partial = null;
+  chat.tools.clear();
+}
+
+function showError(error) { item('Pi notice', 'notice').textContent = error.message ?? String(error); }
+function error(message, chat = active) { item('Pi notice', 'notice', chat).textContent = message; }
+function notice(message, chat = active) { item('Texture', 'notice', chat).textContent = message; }
+// Extensions announce themselves when Pi starts, often several at once. Consecutive notices fold into one closed group;
+// errors stay on their own so they are seen.
+function piNotice(message, type, chat = active) {
+  message = String(message ?? '').replace(/\x1b\[[0-9;]*m/g, '').trim();
+  if (!message) return;
+  if (type === 'error') return error(message, chat);
+  let group = chat.el.lastElementChild;
+  if (!group?.matches('details.notice-group')) {
+    if (chat === active) { follow(); $('welcome').hidden = true; }
+    group = document.createElement('details');
+    group.className = 'message notice notice-group';
+    group.append(document.createElement('summary'), Object.assign(document.createElement('div'), { className: 'notice-list' }));
+    chat.el.append(group);
+  }
+  const line = document.createElement('div');
+  line.textContent = message;
+  group.lastElementChild.append(line);
+  const count = group.lastElementChild.childElementCount, first = group.lastElementChild.firstElementChild.textContent.split('\n')[0];
+  group.firstElementChild.textContent = count === 1 ? 'Pi notice · ' + first : 'Pi notices · ' + count + ' · ' + first;
+}
+// The footer shows the model and its thinking level, as Pi's own footer does.
+function showModel(chat) {
+  if (chat !== active) return;
+  const name = chat.model ? chat.model.name ?? chat.model.id : chat.ready ? 'No model selected' : '';
+  $('model').textContent = name && chat.model && chat.thinking ? name + ' · ' + chat.thinking + ' thinking' : name;
+  $('model').title = chat.model ? chat.model.provider + '/' + chat.model.id : '';
+}
+
+// Each open chat has its own Pi process (see main.cjs) with its own transcript, state and draft. Only the chat in
+// front and chats still working stay open; an idle chat is closed when you leave it, since Pi has saved it.
+const chats = new Map();
+let active;
+function createChat() {
+  const chat = { id: crypto.randomUUID(), el: document.createElement('section'), ready: false, busy: false, opening: false,
+    partial: null, tools: new Map(), title: '', draft: '', attachments: [], scrollTop: 0, pinned: true };
+  chat.whenReady = new Promise(resolve => { chat.resolveReady = resolve; });
+  chat.el.className = 'chat';
+  chat.el.hidden = true;
+  transcripts.append(chat.el);
+  chats.set(chat.id, chat);
+  pi.openChat(chat.id).catch(err => { chat.resolveReady(false); error(err.message ?? String(err), chat); });
+  return chat;
+}
+function activate(chat) {
+  if (active === chat) return;
+  if (active) {
+    Object.assign(active, { draft: prompt.value, attachments, scrollTop: scroll.scrollTop, pinned });
+    active.el.hidden = true;
+  }
+  active = chat;
+  chat.el.hidden = false;
+  prompt.value = chat.draft;
+  attachments = chat.attachments; renderAttachments();
+  $('welcome').hidden = chat.el.childElementCount > 0;
+  showModel(chat);
+  argCache.delete('thinking'); argCache.delete('fork'); hideMenu();
+  pinned = chat.pinned;
+  scroll.scrollTop = chat.pinned ? scroll.scrollHeight : chat.scrollTop;
+  for (const other of [...chats.values()]) if (other !== chat && !other.busy) closeChat(other);
+  controls();
+  if (chat.ready) prompt.focus();
+}
+function closeChat(chat) {
+  chats.delete(chat.id);
+  chat.el.remove();
+  pi.closeChat(chat.id).catch(() => {});
+  for (const [id, request] of pending) if (request.chat === chat) { pending.delete(id); request.reject(Error('Chat closed')); }
+}
+
+const pending = new Map();
+function rpc(type, params, chat = active) {
+  const id = crypto.randomUUID();
+  return new Promise((resolve, reject) => {
+    pending.set(id, { resolve, reject, chat });
+    pi.rpc(chat.id, id, type, params).catch(err => { pending.delete(id); reject(err); });
+  });
+}
+function choose(title, options) {
+  return new Promise(resolve => { dialogs.push({ method: 'select', title, options, resolve }); showDialog(); });
+}
+// Re-render a chat from Pi's copy of its session (after opening a saved chat, a fork or a clone).
+async function reloadTranscript(chat = active) {
+  const { messages = [] } = await rpc('get_messages', undefined, chat);
+  clear(chat);
+  const replay = event => onEvent({ ...event, chatId: chat.id });
+  for (const message of messages) {
+    if (message.role === 'user' || message.role === 'assistant') {
+      replay({ type: 'message_start', message });
+      replay({ type: 'message_end', message });
+    }
+    if (message.role === 'assistant' && Array.isArray(message.content)) {
+      for (const block of message.content) {
+        if (block.type === 'toolCall') replay({ type: 'tool_execution_start', toolCallId: block.id, toolName: block.name, args: block.arguments });
+      }
+    }
+    if (message.role === 'toolResult') replay({ type: 'tool_execution_end', toolCallId: message.toolCallId, result: { content: message.content }, isError: message.isError });
+  }
+  chat.tools.clear();
+  if (chat === active) { pinned = true; scroll.scrollTop = scroll.scrollHeight; }
+}
+// Reads the session a chat's Pi now has open, so the footer and history follow it.
+async function syncState(chat = active) {
+  const state = await rpc('get_state', undefined, chat);
+  Object.assign(chat, { sessionFile: state.sessionFile, model: state.model, thinking: state.thinkingLevel });
+  showModel(chat);
+  if (chat === active) { argCache.delete('thinking'); argCache.delete('fork'); }
+  refreshHistory();
+}
+
+// Chat history: this folder's saved Pi sessions, newest first, plus open chats not saved yet. Chats still working
+// show it, and ones that finished in the background are marked until you open them.
+let sessions = [];
+const unread = new Set();
+const ago = ms => {
+  const s = (Date.now() - ms) / 1000;
+  return s < 60 ? 'just now' : s < 3600 ? Math.floor(s / 60) + 'm ago' : s < 86400 ? Math.floor(s / 3600) + 'h ago'
+    : s < 7 * 86400 ? Math.floor(s / 86400) + 'd ago' : new Date(ms).toLocaleDateString();
+};
+async function refreshHistory() {
+  try { sessions = await pi.sessions(); } catch { sessions = []; }
+  renderHistory();
+}
+function renderHistory() {
+  const open = [...chats.values()];
+  const rows = sessions.map(s => ({ ...s, label: s.name || s.title || 'Untitled chat', chat: open.find(c => c.sessionFile === s.path) }));
+  for (const chat of open) if (!rows.some(row => row.chat === chat)) rows.unshift({ label: chat.title || 'New chat', chat });
+  $('history').replaceChildren(...rows.map(row => {
+    const li = document.createElement('li');
+    const button = document.createElement('button');
+    const current = row.chat && row.chat === active;
+    button.type = 'button';
+    button.className = 'side-item' + (current ? ' active' : '');
+    button.title = row.title ?? row.label;
+    if (current) button.setAttribute('aria-current', 'true');
+    const label = document.createElement('span'); label.className = 'history-title'; label.textContent = row.label;
+    if (row.parent) {
+      const from = sessions.find(s => s.path === row.parent);
+      label.textContent = '↳ ' + (row.branch || row.label);
+      button.title = 'Fork of ' + (from ? from.name || from.title || 'Untitled chat' : 'another chat');
+    }
+    const state = document.createElement('span');
+    if (row.chat?.busy) { state.className = 'history-working'; state.textContent = 'Working'; }
+    else if (unread.has(row.path)) { state.className = 'history-unread'; state.textContent = 'Done'; }
+    else { state.className = 'history-when'; state.textContent = row.modified ? ago(row.modified) : ''; }
+    button.append(label, state);
+    button.onclick = () => row.chat ? activate(row.chat) : openSaved(row.path);
+    button.disabled = current;
+    li.append(button);
+    return li;
+  }));
+  renderForks();
+}
+// Forks and their originals link to each other: a fork shows where it came from at the top, and the original lists
+// its forks where they branched off, before the message they replaced or at the end for a copy of the whole chat.
+const sessionName = s => s ? s.name || s.title || 'Untitled chat' : 'the original chat';
+const forkName = s => (s.branch ? '“' + s.branch + '”' : 'Fork with nothing sent yet') + ' · ' + ago(s.modified);
+function goToChat(path, focusFork) {
+  const open = [...chats.values()].find(c => c.sessionFile === path);
+  const shown = open ? (activate(open), Promise.resolve()) : openSaved(path);
+  if (focusFork) shown.then(() => {
+    const link = active.el.querySelector('.fork-links [data-path="' + CSS.escape(focusFork) + '"]');
+    link?.closest('.fork-links').scrollIntoView({ block: 'center' });
+    link?.classList.add('flash');
+  });
+}
+function renderForks() {
+  const chat = active, banner = $('fork-banner');
+  if (!chat) return;
+  const mine = sessions.find(s => s.path === chat.sessionFile);
+  const parentPath = mine?.parent ?? chat.parentSession;
+  banner.hidden = !parentPath;
+  if (parentPath) {
+    const original = sessions.find(s => s.path === parentPath);
+    const back = document.createElement('button');
+    back.type = 'button'; back.textContent = sessionName(original); back.disabled = !original;
+    back.onclick = () => goToChat(parentPath, chat.sessionFile);
+    const text = document.createElement('span'); text.textContent = '↳ Forked from';
+    banner.replaceChildren(text, back);
+  }
+  const forks = chat.sessionFile ? sessions.filter(s => s.parent === chat.sessionFile && s.path !== chat.sessionFile && s.shared != null) : [];
+  const signature = forks.map(s => s.path + s.shared + s.branch + Math.floor(s.modified / 60000)).join('|');
+  if (chat.forkSignature === signature && chat.el.querySelectorAll('.fork-links').length === new Set(forks.map(s => s.shared)).size) return;
+  chat.forkSignature = signature;
+  chat.el.querySelectorAll('.fork-links').forEach(row => row.remove());
+  const users = [...chat.el.querySelectorAll('.message.user')];
+  for (const shared of [...new Set(forks.map(s => s.shared))]) {
+    const row = document.createElement('div');
+    row.className = 'fork-links';
+    const lead = document.createElement('span'); lead.textContent = shared < users.length ? '↳ Branches here:' : '↳ Continued in:';
+    row.append(lead);
+    for (const fork of forks.filter(s => s.shared === shared)) {
+      const link = document.createElement('button');
+      link.type = 'button'; link.dataset.path = fork.path; link.textContent = forkName(fork);
+      link.onclick = () => goToChat(fork.path);
+      row.append(link);
+    }
+    if (users[shared]) users[shared].before(row); else chat.el.append(row);
+  }
+}
+async function openSaved(path) {
+  unread.delete(path);
+  const chat = createChat();
+  Object.assign(chat, { sessionFile: path, opening: true });
+  activate(chat);
+  try {
+    if (!await chat.whenReady) throw Error('Pi did not start for this chat.');
+    const result = await rpc('switch_session', { sessionPath: path }, chat);
+    if (result?.cancelled) notice('An extension cancelled opening that chat.', chat);
+    else { await reloadTranscript(chat); await syncState(chat); }
+  } catch (err) { if (chats.has(chat.id)) error(err.message ?? String(err), chat); }
+  chat.opening = false;
+  if (chat === active) { controls(); prompt.focus(); }
+}
+// Forking: a branch from one of your earlier messages opens as a new chat with its own Pi, holding the conversation
+// up to just before that message and the message itself in the box to edit and resend. The original chat keeps its
+// messages and keeps working if it was. Without a saved session to open (a chat Pi has not saved yet), it forks in place.
+const sameText = (a, b) => a.replace(/\s+/g, ' ').trim() === b.replace(/\s+/g, ' ').trim();
+// Pi forks only at your messages. Forking from Pi's reply therefore branches at your next message (keeping the whole
+// turn, tool steps included) with an empty box, or clones the chat when that reply is the latest.
+async function forkFromMessage(source, article) {
+  const users = [...source.el.querySelectorAll('.message.user')];
+  const after = article.matches('.assistant');
+  const mine = after ? users.find(u => article.compareDocumentPosition(u) & Node.DOCUMENT_POSITION_FOLLOWING) : article;
+  try {
+    if (!mine) return await forkAt(source, null, true);
+    const index = users.indexOf(mine), text = mine.querySelector('.message-body').textContent;
+    const { messages } = await rpc('get_fork_messages', undefined, source);
+    // Pi lists your messages on the current branch in order; match by position, then by text if they differ.
+    let target = messages[index];
+    if (!target || !sameText(target.text, text)) target = messages.find(m => sameText(m.text, text)) ?? target;
+    if (!target) return error('Pi has no message to fork from here.', source);
+    await forkAt(source, target, after);
+  } catch (err) { error(err.message ?? String(err), source); }
+}
+// target null clones the chat as it is; after keeps the box empty for a new message instead of the forked one.
+async function forkAt(source, target, after = false) {
+  if (source.sessionFile && !sessions.some(s => s.path === source.sessionFile)) await refreshHistory();
+  const saved = source.sessionFile && sessions.some(s => s.path === source.sessionFile);
+  if (!saved && source.busy) return error('This chat is still working and not saved yet. Fork it once it finishes.', source);
+  const chat = saved ? createChat() : source;
+  if (saved) {
+    Object.assign(chat, { opening: true, title: source.title, parentSession: source.sessionFile });
+    activate(chat);
+  }
+  try {
+    if (saved) {
+      if (!await chat.whenReady) throw Error('Pi did not start for the fork.');
+      await rpc('switch_session', { sessionPath: source.sessionFile }, chat);
+    }
+    const result = target ? await rpc('fork', { entryId: target.entryId }, chat) : await rpc('clone', undefined, chat);
+    if (result?.cancelled) return notice('An extension cancelled the fork.', chat);
+    await reloadTranscript(chat);
+    await syncState(chat);
+    const text = after ? '' : result?.text ?? target.text;
+    if (chat === active) { prompt.value = text; prompt.focus(); prompt.setSelectionRange(text.length, text.length); }
+    else chat.draft = text;
+    notice((after ? 'Forked after that reply. Send a new message to continue on this branch'
+      : 'Forked. Edit your message below and send it to continue on this branch')
+      + (saved ? '; the original chat is still in your history.' : '.'), chat);
+  } catch (err) { if (chats.has(chat.id)) error(err.message ?? String(err), chat); }
+  finally { if (chat.opening) { chat.opening = false; controls(); } }
+}
+function forkButton(title) {
+  const button = document.createElement('button');
+  button.type = 'button'; button.className = 'fork-button'; button.textContent = '↳ Fork'; button.title = title;
+  return button;
+}
+transcripts.addEventListener('click', event => {
+  const button = event.target.closest('.fork-button');
+  if (button && active) forkFromMessage(active, button.closest('.message'));
+});
+
+const fmt = n => (n ?? 0).toLocaleString();
+
+async function runBuiltin(name, args, chat = active) {
+  const call = (type, params) => rpc(type, params, chat);
+  const say = message => notice(message, chat), fail = message => error(message, chat);
+  switch (name) {
+    case 'new': return $('new').click();
+    case 'model': {
+      let provider, modelId;
+      if (args) [provider, modelId] = [args.slice(0, args.indexOf('/')), args.slice(args.indexOf('/') + 1)];
+      else {
+        const { models } = await call('get_available_models');
+        const labels = models.map(m => m.provider + '/' + m.id + (m.name && m.name !== m.id ? ' · ' + m.name : ''));
+        const picked = await choose('Select a model', labels);
+        if (picked == null) return;
+        ({ provider, id: modelId } = models[labels.indexOf(picked)]);
+      }
+      if (!provider || !modelId) return fail('Usage: /model provider/model');
+      const model = await call('set_model', { provider, modelId });
+      chat.model = model;
+      // A new model may not offer the current thinking level; Pi adjusts it, so read it back.
+      chat.thinking = (await call('get_state'))?.thinkingLevel ?? chat.thinking;
+      showModel(chat);
+      if (chat === active) argCache.delete('thinking');
+      return say('Model set to ' + (model.name ?? model.id) + '.');
+    }
+    case 'thinking': {
+      const level = args || await choose('Thinking level', (await call('get_available_thinking_levels')).levels);
+      if (level == null) return;
+      await call('set_thinking_level', { level });
+      chat.thinking = (await call('get_state'))?.thinkingLevel ?? level;
+      showModel(chat);
+      return say('Thinking level set to ' + level + '.');
+    }
+    case 'compact': {
+      chat.busy = true; controls();
+      if (chat === active) $('status').textContent = 'Compacting…';
+      try {
+        const d = await call('compact', args ? { customInstructions: args } : {});
+        return say('Compacted the conversation' + (d?.tokensBefore ? ': about ' + fmt(d.tokensBefore) + ' → ' + fmt(d.estimatedTokensAfter) + ' tokens.' : '.'));
+      } finally { chat.busy = false; controls(); }
+    }
+    case 'name':
+      if (!args) return say('Session name: ' + ((await call('get_state')).sessionName ?? 'not set'));
+      await call('set_session_name', { name: args });
+      refreshHistory();
+      return say('Session renamed to ' + args + '.');
+    case 'session': {
+      const s = await call('get_session_stats');
+      const lines = [
+        'Session ' + (s.sessionId ?? ''),
+        s.sessionFile && 'File: ' + s.sessionFile,
+        'Messages: ' + fmt(s.userMessages) + ' from you, ' + fmt(s.assistantMessages) + ' replies, ' + fmt(s.toolCalls) + ' tool calls',
+        'Tokens: ' + fmt(s.tokens?.input) + ' in, ' + fmt(s.tokens?.output) + ' out, ' + fmt(s.tokens?.cacheRead) + ' cache read, ' + fmt(s.tokens?.total) + ' total',
+        s.cost != null && 'Cost: $' + s.cost.toFixed(4),
+        s.contextUsage?.tokens != null && 'Context: ' + fmt(s.contextUsage.tokens) + ' of ' + fmt(s.contextUsage.contextWindow) + ' tokens (' + Math.round(s.contextUsage.percent) + '%)',
+      ];
+      return say(lines.filter(Boolean).join('\n'));
+    }
+    case 'fork': {
+      const { messages } = await call('get_fork_messages');
+      if (!messages.length) return say('There are no earlier messages to fork from.');
+      let target = messages[Number(args) - 1];
+      if (args && !target) return fail('Usage: /fork [message number from 1 to ' + messages.length + ']');
+      if (!target) {
+        const labels = messages.map((m, i) => (i + 1) + '. ' + m.text.replace(/\s+/g, ' ').slice(0, 90));
+        const picked = await choose('Fork from which message?', labels);
+        if (picked == null) return;
+        target = messages[labels.indexOf(picked)];
+      }
+      return forkAt(chat, target);
+    }
+    case 'clone': {
+      const result = await call('clone');
+      if (result?.cancelled) return say('Clone cancelled.');
+      await reloadTranscript(chat);
+      await syncState(chat);
+      return say('Cloned into a new session.');
+    }
+    case 'copy': {
+      const { text } = await call('get_last_assistant_text');
+      if (!text) return say('There is no reply to copy yet.');
+      await navigator.clipboard.writeText(text);
+      return say('Copied the last reply.');
+    }
+    case 'export': {
+      const { path } = await call('export_html', args ? { outputPath: args } : {});
+      return say('Exported the session to ' + path);
+    }
+  }
+}
+
+// Images picked with + travel with the next prompt; other files go into the text as @path references.
+let attachments = [];
+function renderAttachments() {
+  const box = $('attachments');
+  box.replaceChildren(...attachments.map((file, i) => {
+    const chip = document.createElement('div');
+    chip.className = 'attachment';
+    const img = document.createElement('img');
+    img.src = 'data:' + file.mimeType + ';base64,' + file.data; img.alt = '';
+    const name = document.createElement('span'); name.textContent = file.name; name.title = file.name;
+    const remove = document.createElement('button');
+    remove.type = 'button'; remove.textContent = '×'; remove.setAttribute('aria-label', 'Remove ' + file.name);
+    remove.onclick = () => { attachments.splice(i, 1); renderAttachments(); prompt.focus(); };
+    chip.append(img, name, remove);
+    return chip;
+  }));
+  box.hidden = !attachments.length;
+}
+function insertAtCaret(text) {
+  const start = prompt.selectionStart, end = prompt.selectionEnd, before = prompt.value.slice(0, start);
+  const insert = (before && !/\s$/.test(before) ? ' ' : '') + text;
+  prompt.setRangeText(insert, start, end, 'end');
+}
+$('attach').onclick = async () => {
+  try {
+    for (const file of await pi.pickFiles()) {
+      if (file.kind === 'image') attachments.push(file);
+      else insertAtCaret('@' + (/\s/.test(file.path) ? '"' + file.path + '"' : file.path) + ' ');
+    }
+  } catch (err) { error(err.message ?? String(err)); }
+  renderAttachments(); prompt.focus();
+};
+
+$('composer').addEventListener('submit', async event => {
+  event.preventDefault();
+  const message = prompt.value;
+  if ((!message.trim() && !attachments.length) || $('send').disabled) return;
+  hideMenu();
+  const command = /^\/([\w:.-]+)(?:\s+([\s\S]*))?$/.exec(message.trim());
+  if (command) {
+    const [, name, args = ''] = command;
+    if (builtins.some(c => c.name === name)) {
+      prompt.value = '';
+      const chat = active;
+      try { await runBuiltin(name, args.trim(), chat); } catch (err) { error(err.message ?? String(err), chat); }
+      return;
+    }
+    if (terminalOnly.some(c => c.name === name) && !piCommands.some(c => c.name === name)) {
+      return error('/' + name + ' needs Pi\'s terminal interface. Run pi in a terminal and use /' + name + ' there.');
+    }
+    if (piCommands.length && !piCommands.some(c => c.name === name)) {
+      return error('Unknown command /' + name + '. Type / to see the commands Pi offers here.');
+    }
+  }
+  const chat = active, sent = attachments;
+  if (sent.length && chat.model?.input && !chat.model.input.includes('image')) {
+    return error((chat.model.name ?? chat.model.id) + " can't read images. Switch with /model or remove the images.");
+  }
+  chat.busy = true;
+  chat.title ||= message.replace(/\s+/g, ' ').trim().slice(0, 120);
+  controls();
+  prompt.value = '';
+  attachments = []; renderAttachments();
+  try { await pi.prompt(chat.id, message, sent.map(({ data, mimeType }) => ({ type: 'image', data, mimeType }))); } catch (err) {
+    if (chat === active) {
+      if (!prompt.value) prompt.value = message;
+      if (!attachments.length) { attachments = sent; renderAttachments(); }
+    }
+    chat.busy = false;
+    controls();
+    error(err.message, chat);
+  }
+});
+const menu = $('command-menu');
+function hideMenu() { menu.hidden = true; menuItems = []; prompt.removeAttribute('aria-activedescendant'); }
+// Loads a suggestion list once, then redraws the menu if it still applies.
+function cached(key, load) {
+  if (argCache.has(key)) return argCache.get(key);
+  argCache.set(key, null);
+  load().then(value => { argCache.set(key, value); updateMenu(); }).catch(() => argCache.delete(key));
+  return null;
+}
+const rank = (items, query, key) => {
+  const q = query.toLowerCase();
+  return [...items.filter(i => key(i).toLowerCase().startsWith(q)), ...items.filter(i => !key(i).toLowerCase().startsWith(q) && key(i).toLowerCase().includes(q))];
+};
+// Each suggestion has a label, description, source and the full text it puts in the box.
+function suggestions() {
+  const text = prompt.value, caret = prompt.selectionStart;
+  let match = /^\/([\w:.-]*)$/.exec(text);
+  if (match) {
+    const all = [...builtins, ...piCommands, ...terminalOnly].filter((c, i, list) => list.findIndex(o => o.name === c.name) === i);
+    return rank(all, match[1], c => c.name).map(c => ({ label: '/' + c.name, description: (c.hint ? c.hint + '  ' : '') + (c.description ?? ''), source: c.source, value: '/' + c.name + ' ' }));
+  }
+  match = /^\/(model|thinking|fork)\s+(\S*)$/.exec(text);
+  if (match) {
+    const [, command, query] = match;
+    if (command === 'model') {
+      const models = cached('model', async () => (await rpc('get_available_models')).models) ?? [];
+      return rank(models, query, m => m.provider + '/' + m.id + ' ' + (m.name ?? '')).map(m => {
+        const current = active.model && m.provider === active.model.provider && m.id === active.model.id;
+        return { label: m.provider + '/' + m.id, description: (m.name ?? '') + (current ? ' · current' : ''), source: m.reasoning ? 'reasoning' : '', value: '/model ' + m.provider + '/' + m.id };
+      });
+    }
+    if (command === 'thinking') {
+      const levels = cached('thinking', async () => (await rpc('get_available_thinking_levels')).levels) ?? [];
+      return rank(levels, query, l => l).map(l => ({ label: l, description: l === active.thinking ? 'current' : '', source: '', value: '/thinking ' + l }));
+    }
+    const messages = cached('fork', async () => (await rpc('get_fork_messages')).messages) ?? [];
+    return rank(messages.map((m, i) => ({ n: String(i + 1), text: m.text.replace(/\s+/g, ' ') })), query, m => m.n + ' ' + m.text)
+      .map(m => ({ label: m.n, description: m.text, source: '', value: '/fork ' + m.n }));
+  }
+  // @ file references anywhere in the message, completed at the caret.
+  match = /(?:^|\s)@([^\s@]*)$/.exec(text.slice(0, caret));
+  if (match) {
+    const files = cached('files', () => pi.files()) ?? [];
+    const start = caret - match[1].length;
+    return rank(files, match[1], f => f).slice(0, 200).map(f => ({ label: '@' + f, description: '', source: f.endsWith('/') ? 'folder' : 'file',
+      value: text.slice(0, start) + f + (f.endsWith('/') ? '' : ' ') + text.slice(caret), caret: start + f.length + (f.endsWith('/') ? 0 : 1) }));
+  }
+  return [];
+}
+function updateMenu() {
+  menuItems = suggestions();
+  if (!menuItems.length) return hideMenu();
+  menuIndex = Math.min(menuIndex, menuItems.length - 1);
+  menu.replaceChildren(...menuItems.map((c, i) => {
+    const li = document.createElement('li');
+    li.id = 'command-' + i; li.role = 'option';
+    li.setAttribute('aria-selected', i === menuIndex);
+    const name = document.createElement('span'); name.className = 'command-name'; name.textContent = c.label;
+    const desc = document.createElement('span'); desc.className = 'command-desc'; desc.textContent = c.description;
+    const src = document.createElement('span'); src.className = 'command-source'; src.textContent = c.source;
+    li.append(name, desc, src);
+    li.onmousedown = e => { e.preventDefault(); pick(i); };
+    return li;
+  }));
+  menu.hidden = false;
+  prompt.setAttribute('aria-activedescendant', 'command-' + menuIndex);
+  menu.children[menuIndex].scrollIntoView({ block: 'nearest' });
+}
+function pick(i) {
+  const { value, caret = value.length } = menuItems[i];
+  prompt.value = value;
+  prompt.setSelectionRange(caret, caret);
+  prompt.focus();
+  menuIndex = 0;
+  updateMenu(); // Show argument or subfolder suggestions straight away.
+}
+prompt.addEventListener('input', () => { menuIndex = 0; updateMenu(); });
+prompt.addEventListener('click', () => { menuIndex = 0; updateMenu(); });
+prompt.addEventListener('blur', hideMenu);
+prompt.addEventListener('keydown', event => {
+  if (!menu.hidden && menuItems.length) {
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      event.preventDefault();
+      menuIndex = (menuIndex + (event.key === 'ArrowDown' ? 1 : -1) + menuItems.length) % menuItems.length;
+      return updateMenu();
+    }
+    if (event.key === 'Escape') { event.preventDefault(); return hideMenu(); }
+    if (event.key === 'Tab' || (event.key === 'Enter' && !event.shiftKey && !event.isComposing && prompt.value !== menuItems[menuIndex].value)) {
+      event.preventDefault();
+      return pick(menuIndex);
+    }
+  }
+  if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) {
+    event.preventDefault();
+    $('composer').requestSubmit();
+  }
+});
+$('stop').onclick = async () => {
+  $('stop').disabled = true;
+  const chat = active;
+  try { await pi.abort(chat.id); } catch (err) { controls(); error(err.message, chat); }
+};
+$('folder').onclick = async () => {
+  try { await pi.folder(); } catch (err) { error(err.message); }
+};
+// A new chat gets its own Pi, so the one you leave can keep working.
+$('new').onclick = () => {
+  if (active && !active.busy && !active.opening && !active.el.childElementCount) return prompt.focus(); // already on an empty chat
+  activate(createChat());
+};
+
+const dialog = $('extension-dialog');
+const dialogs = [];
+let activeDialog, dialogTimer;
+function showDialog() {
+  if (activeDialog) return;
+  while (dialogs[0]?.deadline <= Date.now()) dialogs.shift();
+  const request = dialogs.shift();
+  if (!request) return;
+  const { method, title, message, options, placeholder, prefill, deadline } = request;
+  const field = method === 'select' ? document.createElement('select')
+    : method === 'editor' ? document.createElement('textarea')
+    : method === 'input' ? document.createElement('input') : null;
+  if (method === 'select') for (const option of options ?? []) field.add(new Option(option, option));
+  if (field) {
+    field.value = prefill ?? (method === 'select' ? field.options[0]?.value ?? '' : '');
+    if (placeholder) field.placeholder = placeholder;
+    field.setAttribute('aria-labelledby', 'dialog-title');
+  }
+  $('dialog-title').textContent = title || 'Pi needs your input';
+  $('dialog-description').textContent = message ?? '';
+  $('dialog-field').replaceChildren(...(field ? [field] : []));
+  activeDialog = { request, field };
+  dialog.returnValue = 'cancel';
+  dialog.showModal();
+  if (deadline) dialogTimer = setTimeout(() => dialog.close('expired'), Math.max(0, deadline - Date.now()));
+}
+dialog.addEventListener('close', () => {
+  clearTimeout(dialogTimer);
+  if (!activeDialog) return;
+  const { request, field } = activeDialog;
+  activeDialog = null;
+  const value = dialog.returnValue === 'ok' ? field ? field.value : true : null;
+  if (request.resolve) request.resolve(value);
+  else if (dialog.returnValue !== 'expired') pi.reply(request.chatId, request.id, value).catch(err => error(err.message));
+  showDialog();
+});
+function closeDialogs() { for (const d of dialogs.splice(0)) d.resolve?.(null); if (dialog.open) dialog.close('expired'); }
+
+pi.onEvent(onEvent);
+function onEvent(event) {
+  if (event.type === 'texture_workspace') {
+    // Main has stopped every chat's Pi; start over with one chat in the new folder.
+    closeDialogs();
+    for (const chat of chats.values()) chat.el.remove();
+    chats.clear(); active = undefined;
+    for (const request of pending.values()) request.reject(Error('Folder changed'));
+    pending.clear();
+    $('cwd').textContent = $('cwd').title = event.cwd;
+    piCommands = []; argCache.clear(); hideMenu();
+    sessions = []; unread.clear();
+    prompt.value = ''; attachments = []; renderAttachments();
+    activate(createChat());
+    refreshHistory();
+    return;
+  }
+  // Events carry the chat they belong to; the smoke test's synthetic events go to the chat in front.
+  const chat = event.chatId ? chats.get(event.chatId) : active;
+  if (!chat) return;
+  switch (event.type) {
+    case 'texture_offline':
+      chat.ready = chat.busy = chat.opening = false;
+      chat.resolveReady(false);
+      controls();
+      if (chat === active) $('status').textContent = 'Disconnected';
+      error(event.message, chat);
+      break;
+    case 'response':
+      if (pending.has(event.id)) {
+        const { resolve, reject } = pending.get(event.id);
+        pending.delete(event.id);
+        if (event.success) resolve(event.data); else reject(Error(event.error));
+        break;
+      }
+      if (!event.success) error(event.error, chat);
+      if (event.command === 'get_state' && event.success) {
+        // The chat's Pi has started.
+        Object.assign(chat, { model: event.data.model, thinking: event.data.thinkingLevel, ready: true });
+        if (!chat.opening) chat.sessionFile = event.data.sessionFile;
+        chat.resolveReady(true);
+        showModel(chat);
+        if (chat === active) prompt.focus();
+        controls();
+        if (!piCommands.length) rpc('get_commands', undefined, chat).then(data => { piCommands = data?.commands ?? []; }).catch(() => {});
+      }
+      if ((event.command === 'prompt' && (!event.success || event.data?.disposition === 'handled')) || event.command === 'abort') {
+        chat.busy = false; controls();
+      }
+      break;
+    case 'agent_start': chat.busy = true; controls(); refreshHistory(); break;
+    case 'agent_settled':
+      chat.busy = false;
+      argCache.delete('files'); argCache.delete('fork');
+      if (chat !== active) {
+        if (chat.sessionFile) unread.add(chat.sessionFile);
+        closeChat(chat);
+      }
+      controls(); refreshHistory();
+      break;
+    case 'message_start':
+      if (event.message.role === 'user') {
+        const body = item('You', 'user', chat);
+        body.textContent = textOf(event.message.content);
+        linkify(body);
+        body.parentElement.append(forkButton('Start a new chat from here, with this message to edit'));
+        chat.title ||= body.textContent.replace(/\s+/g, ' ').trim().slice(0, 120);
+        const images = Array.isArray(event.message.content) ? event.message.content.filter(b => b.type === 'image' && /^image\/(?:png|jpeg|gif|webp)$/.test(b.mimeType)) : [];
+        if (images.length) {
+          const row = document.createElement('div');
+          row.className = 'message-images';
+          for (const image of images) {
+            const img = document.createElement('img');
+            img.src = 'data:' + image.mimeType + ';base64,' + image.data; img.alt = 'Attached image';
+            row.append(img);
+          }
+          body.append(row);
+        }
+      }
+      if (event.message.role === 'assistant') chat.partial = { blocks: [], node: null };
+      break;
+    case 'message_update': {
+      const delta = event.assistantMessageEvent;
+      if (delta.type !== 'text_delta' && delta.type !== 'text_end') break;
+      const partial = chat.partial ??= { blocks: [], node: null };
+      partial.node ??= item('Pi', 'assistant', chat);
+      if (chat === active) follow();
+      partial.blocks[delta.contentIndex] = delta.type === 'text_end' ? delta.content : (partial.blocks[delta.contentIndex] ?? '') + delta.delta;
+      partial.node.textContent = partial.blocks.filter(Boolean).join('\n\n');
+      break;
+    }
+    case 'message_end': {
+      if (event.message.role !== 'assistant') break;
+      const text = textOf(event.message.content);
+      if (chat === active) follow();
+      const node = chat.partial?.node ?? (text ? item('Pi', 'assistant', chat) : null);
+      if (text) rich(node, text);
+      for (const embed of node?.querySelectorAll('html-render:not([data-loaded])') ?? []) {
+        embed.dataset.loaded = 'true';
+        artifactCard(embed);
+      }
+      if (node) {
+        linkify(node);
+        if (!node.parentElement.querySelector('.fork-button')) node.parentElement.append(forkButton('Start a new chat that continues after this reply'));
+      }
+      chat.partial = null;
+      if (event.message.errorMessage && event.message.stopReason !== 'aborted') error(event.message.errorMessage, chat);
+      break;
+    }
+    case 'tool_execution_start': {
+      const body = item('Tool · ' + event.toolName, 'tool', chat);
+      const details = document.createElement('details');
+      const summary = document.createElement('summary');
+      const pre = document.createElement('pre');
+      summary.textContent = 'Running…';
+      pre.textContent = JSON.stringify(event.args, null, 2) ?? '';
+      details.append(summary, pre); body.append(details);
+      chat.tools.set(event.toolCallId, { summary, pre });
+      break;
+    }
+    case 'tool_execution_end': {
+      const tool = chat.tools.get(event.toolCallId);
+      if (!tool) break;
+      tool.summary.textContent = event.isError ? 'Failed · view details' : 'Finished · view details';
+      const result = textOf(event.result?.content);
+      if (result) tool.pre.textContent += '\n\n' + result;
+      if (tool.pre.textContent.length < 200_000) linkify(tool.pre);
+      chat.tools.delete(event.toolCallId);
+      break;
+    }
+    case 'extension_error': error(event.error, chat); break;
+    case 'extension_ui_request':
+      if (['select', 'confirm', 'input', 'editor'].includes(event.method)) {
+        dialogs.push({ ...event, deadline: event.timeout ? Date.now() + event.timeout : undefined });
+        showDialog();
+      } else if (event.method === 'notify') piNotice(event.message, event.notifyType, chat);
+      else if (event.method === 'set_editor_text') { if (chat === active) prompt.value = event.text ?? ''; else chat.draft = event.text ?? ''; }
+      break;
+  }
+}
