@@ -419,6 +419,13 @@ function pickFrom(anchor, items, { filter = false } = {}) {
   const box = $('picker'), list = $('picker-list'), input = $('picker-filter');
   let shown = items, selected = Math.max(0, items.findIndex(item => item.current));
   return new Promise(resolve => {
+    // Highlight an item; scroll it into view only for the keyboard, so hovering a half-visible row doesn't scroll the list under the mouse.
+    const select = (i, scroll) => {
+      list.children[selected]?.classList.remove('selected');
+      selected = i;
+      list.children[selected]?.classList.add('selected');
+      if (scroll) list.children[selected]?.scrollIntoView({ block: 'nearest' });
+    };
     const render = () => {
       list.replaceChildren(...shown.map((item, i) => {
         const li = document.createElement('li');
@@ -429,7 +436,7 @@ function pickFrom(anchor, items, { filter = false } = {}) {
         li.append(label);
         if (item.note) { const note = document.createElement('span'); note.className = 'picker-note'; note.textContent = item.note; li.append(note); }
         li.onmousedown = event => { event.preventDefault(); done(item); };
-        li.onmousemove = () => { if (selected !== i) { selected = i; render(); } };
+        li.onmousemove = () => { if (selected !== i) select(i, false); };
         return li;
       }));
       list.children[selected]?.scrollIntoView({ block: 'nearest' });
@@ -438,8 +445,7 @@ function pickFrom(anchor, items, { filter = false } = {}) {
       if (event.key === 'Escape') { event.preventDefault(); done(null); }
       else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
         event.preventDefault();
-        selected = (selected + (event.key === 'ArrowDown' ? 1 : -1) + shown.length) % Math.max(shown.length, 1);
-        render();
+        select((selected + (event.key === 'ArrowDown' ? 1 : -1) + shown.length) % Math.max(shown.length, 1), true);
       } else if (event.key === 'Enter') { event.preventDefault(); if (shown[selected]) done(shown[selected]); }
     };
     const onOutside = event => { if (!box.contains(event.target) && event.target !== anchor) done(null); };
