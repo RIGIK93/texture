@@ -743,14 +743,39 @@ async function forkAt(source, target, after = false) {
   } catch (err) { if (chats.has(chat.id)) error(err.message ?? String(err), chat); }
   finally { if (chat.opening) { chat.opening = false; controls(); } }
 }
-function forkButton(title) {
-  const button = document.createElement('button');
-  button.type = 'button'; button.className = 'fork-button'; button.textContent = '↳ Fork'; button.title = title;
-  return button;
+const icons = {
+  copy: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8.5" y="8.5" width="11" height="11" rx="2.5"/><path d="M15.5 8.5V6.5a2 2 0 0 0-2-2h-7a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h2"/></svg>',
+  copied: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
+  fork: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="7" cy="5.5" r="2"/><circle cx="7" cy="18.5" r="2"/><circle cx="17" cy="8.5" r="2"/><path d="M7 7.5v9M17 10.5c0 4-10 2.5-10 6"/></svg>',
+};
+// Each message has Copy (its whole text, as written: markdown for Pi's replies) and Fork, shown on hover.
+const messageText = new WeakMap();
+function messageActions(article, text, forkTitle) {
+  messageText.set(article, text);
+  if (article.querySelector('.message-actions')) return;
+  const actions = document.createElement('div');
+  actions.className = 'message-actions';
+  const button = (className, title, icon) => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = className; b.title = title; b.setAttribute('aria-label', title);
+    b.innerHTML = icon; // fixed markup from this file, never message text
+    return b;
+  };
+  actions.append(button('copy-button', 'Copy message', icons.copy), button('fork-button', forkTitle, icons.fork));
+  article.append(actions);
 }
-transcripts.addEventListener('click', event => {
-  const button = event.target.closest('.fork-button');
-  if (button && active) forkFromMessage(active, button.closest('.message'));
+transcripts.addEventListener('click', async event => {
+  const fork = event.target.closest('.fork-button');
+  if (fork && active) return forkFromMessage(active, fork.closest('.message'));
+  const copy = event.target.closest('.copy-button');
+  if (!copy) return;
+  const show = (icon, title, state) => { copy.innerHTML = icon; copy.title = title; copy.setAttribute('aria-label', title); copy.dataset.state = state; };
+  try {
+    await pi.copyText(messageText.get(copy.closest('.message')) ?? '');
+    show(icons.copied, 'Copied', 'copied');
+  } catch { show(icons.copy, 'Could not copy', 'failed'); }
+  clearTimeout(copy.resetTimer);
+  copy.resetTimer = setTimeout(() => show(icons.copy, 'Copy message', ''), 1500);
 });
 
 const fmt = n => (n ?? 0).toLocaleString();
@@ -828,7 +853,7 @@ async function runBuiltin(name, args, chat = active) {
     case 'copy': {
       const { text } = await call('get_last_assistant_text');
       if (!text) return say('There is no reply to copy yet.');
-      await navigator.clipboard.writeText(text);
+      await pi.copyText(text);
       return say('Copied the last reply.');
     }
     case 'export': {
@@ -1522,7 +1547,7 @@ function onEvent(event) {
         const body = item('You', 'user', chat);
         body.textContent = textOf(event.message.content);
         linkify(body);
-        body.parentElement.append(forkButton('Start a new chat from here, with this message to edit'));
+        messageActions(body.parentElement, body.textContent, 'Start a new chat from here, with this message to edit');
         chat.title ||= body.textContent.replace(/\s+/g, ' ').trim().slice(0, 120);
         const images = Array.isArray(event.message.content) ? event.message.content.filter(b => b.type === 'image' && /^image\/(?:png|jpeg|gif|webp)$/.test(b.mimeType)) : [];
         if (images.length) {
@@ -1560,7 +1585,7 @@ function onEvent(event) {
       }
       if (node) {
         linkify(node);
-        if (!node.parentElement.querySelector('.fork-button')) node.parentElement.append(forkButton('Start a new chat that continues after this reply'));
+        messageActions(node.parentElement, text, 'Start a new chat that continues after this reply');
       }
       chat.partial = null;
       if (event.message.errorMessage && event.message.stopReason !== 'aborted') error(event.message.errorMessage, chat);

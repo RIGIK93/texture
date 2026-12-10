@@ -145,6 +145,12 @@
   if (!send.classList.contains('stop') || send.type !== 'button' || send.disabled || send.getAttribute('aria-label') !== 'Stop') throw Error('Send button did not turn into Stop');
   onEvent({ type: 'agent_settled', chatId: active.id });
   if (send.classList.contains('stop') || send.type !== 'submit' || send.getAttribute('aria-label') !== 'Send') throw Error('Stop button did not turn back into Send');
+  // Copy takes a whole message: your text, or Pi's reply as written.
+  document.querySelector('#transcript .message.user .copy-button').click();
+  await until(async () => await $$smokeCopied() === 'List the files', 'Copying your message failed');
+  const replyCopy = [...document.querySelectorAll('#transcript .message.assistant')].find(a => a.textContent.includes('Fixture reply.')).querySelector('.copy-button');
+  replyCopy.click();
+  await until(async () => await $$smokeCopied() === 'Fixture reply.' && replyCopy.dataset.state === 'copied', 'Copying a reply failed');
   // Fork from one of your messages: a new chat up to just before it, the message in the box, the original kept.
   const forkSource = active;
   forkSource.el.querySelector('.message.user .fork-button').click();

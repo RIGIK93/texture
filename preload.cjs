@@ -24,6 +24,7 @@ contextBridge.exposeInMainWorld('pi', {
   showPackagePath: path => ipcRenderer.invoke('pi:showPackagePath', path),
   usage: () => ipcRenderer.invoke('pi:usage'),
   openSessionFile: path => ipcRenderer.invoke('pi:openSessionFile', path),
+  copyText: text => ipcRenderer.invoke('pi:copyText', text),
   reply: (chatId, id, value) => ipcRenderer.invoke('pi:reply', chatId, id, value),
   onEvent: callback => { listener = callback; ipcRenderer.on('pi:event', (_event, record) => callback(record)); },
 });
@@ -31,5 +32,6 @@ if (process.argv.includes('--smoke-test')) {
   contextBridge.exposeInMainWorld('$$onEventForSmoke', event => listener?.(event));
   contextBridge.exposeInMainWorld('$$smokeDataDir', () => ipcRenderer.invoke('pi:smokeDataDir'));
   contextBridge.exposeInMainWorld('$$smokePackageDir', () => ipcRenderer.invoke('pi:smokePackageDir'));
+  contextBridge.exposeInMainWorld('$$smokeCopied', () => ipcRenderer.invoke('pi:smokeCopied'));
   contextBridge.exposeInMainWorld('$$smokeFrameHTML', () => ipcRenderer.invoke('pi:smokeFrame'));
 }

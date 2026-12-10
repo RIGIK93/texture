@@ -1,4 +1,4 @@
-const { app, BrowserWindow, dialog, ipcMain, protocol, session, shell } = require('electron');
+const { app, BrowserWindow, clipboard, dialog, ipcMain, protocol, session, shell } = require('electron');
 const { execFile, spawn } = require('node:child_process');
 const { basename, extname, isAbsolute, join, relative, resolve, sep } = require('node:path');
 const { homedir } = require('node:os');
@@ -168,6 +168,13 @@ handle('openPath', async target => {
   }
   return { action, path };
 });
+// Copy buttons and /copy. The smoke test keeps the text instead of replacing what you have on the clipboard.
+let smokeCopied;
+handle('copyText', text => {
+  if (typeof text !== 'string' || text.length > 5_000_000) throw Error('Invalid text');
+  if (smoke) smokeCopied = text; else clipboard.writeText(text);
+});
+if (smoke) handle('smokeCopied', () => smokeCopied);
 handle('openExternal', async url => {
   if (typeof url !== 'string' || !/^(?:https?:\/\/|mailto:)/i.test(url) || url.length > 8192) throw Error('Unsupported link');
   if (!smoke) await shell.openExternal(url);

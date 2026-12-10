@@ -82,13 +82,16 @@ body.side-resizing iframe { pointer-events: none; }
 .message-label { font-size: 13px; color: var(--muted); margin-bottom: 4px; }
 .user { margin-left: auto; width: fit-content; max-width: 85%; background: var(--panel); border-radius: 14px; padding: 12px 18px; }
 .user .message-label, .assistant .message-label { display: none; }
-.message.user, .message.assistant { position: relative; }
-.fork-button { position: absolute; right: calc(100% + 6px); top: 50%; transform: translateY(-50%); white-space: nowrap; user-select: none;
-  padding: 3px 8px; font-size: 12px; color: var(--muted); background: none; border-color: transparent; opacity: 0; transition: opacity .12s; }
-.message.assistant .fork-button { top: auto; bottom: -24px; right: auto; left: -8px; transform: none; }
-.message.user:hover .fork-button, .message.assistant:hover .fork-button, .fork-button:focus-visible { opacity: 1; }
-.fork-button:hover { color: var(--text); border-color: var(--line); background: var(--panel); }
-@media (hover: none) { .fork-button { opacity: 1; } }
+.message.user, .message.assistant { position: relative; margin-bottom: 36px; }
+.message-actions { position: absolute; bottom: -30px; display: flex; gap: 2px; user-select: none; opacity: 0; transition: opacity .12s; }
+.message.user .message-actions { right: 2px; }
+.message.assistant .message-actions { left: -6px; }
+.message.user:hover .message-actions, .message.assistant:hover .message-actions, .message-actions:focus-within { opacity: 1; }
+.message-actions button { width: 28px; height: 28px; padding: 0; display: grid; place-items: center; color: var(--muted); background: none; border-color: transparent; }
+.message-actions svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.message-actions .copy-button[data-state="copied"] { color: var(--accent); }
+.message-actions button:hover { color: var(--text); border-color: var(--line); background: var(--panel); }
+@media (hover: none) { .message-actions { opacity: 1; } }
 .tool, .notice { font-size: 14px; color: var(--muted); }
 .message a { color: var(--accent); text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--accent) 40%, transparent); text-underline-offset: 2px; cursor: pointer; }
 .message a:hover { text-decoration-color: var(--accent); }
