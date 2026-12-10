@@ -52,7 +52,8 @@ function sanitizePage(source) {
   policy.content = "default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; media-src data: blob:; connect-src 'none'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'";
   // Reports the content height so the frame in the chat can fit it.
   const sizer = document.createElement('script');
-  sizer.textContent = "new ResizeObserver(() => parent.postMessage({ textureHeight: Math.ceil(document.documentElement.getBoundingClientRect().height) }, '*')).observe(document.documentElement);";
+  // Also on load: Chromium holds back resize events in frames scrolled out of view.
+  sizer.textContent = "{const report = () => parent.postMessage({ textureHeight: Math.ceil(document.documentElement.getBoundingClientRect().height) }, '*'); new ResizeObserver(report).observe(document.documentElement); addEventListener('DOMContentLoaded', report); addEventListener('load', report);}";
   // Texture's thin scrollbars, in a grey that suits light and dark pages; first in <head>, so the page's own styles win.
   const scrollbars = document.createElement('style');
   scrollbars.textContent = '::-webkit-scrollbar{width:10px;height:10px}::-webkit-scrollbar-track,::-webkit-scrollbar-corner{background:transparent}::-webkit-scrollbar-button{display:none;width:0;height:0}::-webkit-scrollbar-thumb{background:rgba(128,128,128,.45);background-clip:padding-box;border:3px solid transparent;border-radius:10px;min-height:36px}::-webkit-scrollbar-thumb:hover{background-color:rgba(128,128,128,.7)}';
@@ -88,18 +89,44 @@ function artifactCard(embed) {
     card.querySelector('.artifact-code').hidden = false;
     card.querySelector('.artifact-preview').hidden = true;
   };
+  // Start at the height this page had last time, so reopening a chat does not shift as its previews load.
+  const key = pageKey(source);
+  iframe.dataset.key = key;
+  const known = pageHeights[key];
+  if (known) frame.style.height = known + 'px';
   embed.replaceWith(card);
   window.pi.artifact(sanitizePage(source), name).then(() => { iframe.src = pageURL(name); }).catch(showError);
 }
 
-// Fit each render to the height its page reports, within limits.
+// Each page's last height, remembered by a hash of its HTML (the latest 300 pages).
+const pageHeights = (() => { try { return JSON.parse(localStorage.getItem('pageHeights')) ?? {}; } catch { return {}; } })();
+function pageKey(source) {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < source.length; i++) h = Math.imul(h ^ source.charCodeAt(i), 0x01000193);
+  return (h >>> 0).toString(36) + ':' + source.length;
+}
+let saveHeights;
+function rememberHeight(key, height) {
+  if (!key || pageHeights[key] === height) return;
+  delete pageHeights[key];
+  pageHeights[key] = height;
+  const keys = Object.keys(pageHeights);
+  for (const old of keys.slice(0, Math.max(0, keys.length - 300))) delete pageHeights[old];
+  clearTimeout(saveHeights);
+  saveHeights = setTimeout(() => localStorage.setItem('pageHeights', JSON.stringify(pageHeights)), 500);
+}
+// Fit each render to the height its page reports, within limits. The first fit is immediate; later ones (the page
+// changing size as you use it) animate.
 addEventListener('message', event => {
   const height = Number(event.data?.textureHeight);
   if (!Number.isFinite(height)) return;
   const iframe = [...document.querySelectorAll('.artifact iframe')].find(f => f.contentWindow === event.source);
   if (!iframe) return;
-  iframe.parentElement.style.height = Math.min(Math.max(height, 60), 720) + 'px';
-  iframe.dataset.sized = 'true';
+  const frame = iframe.parentElement, fitted = Math.min(Math.max(height, 60), 720);
+  if (!iframe.dataset.sized) frame.classList.add('instant');
+  frame.style.height = fitted + 'px';
+  if (!iframe.dataset.sized) { iframe.dataset.sized = 'true'; requestAnimationFrame(() => requestAnimationFrame(() => frame.classList.remove('instant'))); }
+  rememberHeight(iframe.dataset.key, fitted);
 });
 
 marked.use({
@@ -314,6 +341,8 @@ function piNotice(message, type, chat = active) {
   message = String(message ?? '').replace(/\x1b\[[0-9;]*m/g, '').trim();
   if (!message) return;
   if (type === 'error') return error(message, chat);
+  // Extensions greet each session as it opens; reopening a chat used to show and then drop those, shifting the chat.
+  if (chat.opening) return;
   let group = chat.el.lastElementChild;
   if (!group?.matches('details.notice-group')) {
     if (chat === active) { follow(); $('welcome').hidden = true; }
@@ -578,8 +607,9 @@ async function reloadTranscript(chat = active) {
   if (chat.preview && chat.preview === transcriptKey(messages)) { chat.preview = null; return; }
   renderMessages(chat, messages);
 }
-// Enough to tell two transcripts apart: each message's role, time and length.
-const transcriptKey = messages => messages.map(m => m.role + ':' + (m.timestamp ?? '') + ':' + textOf(m.content).length).join('|');
+// Enough to tell two transcripts apart: each shown message's role, time and length (Pi's copy also has entries
+// such as system ones that are not shown).
+const transcriptKey = messages => messages.filter(m => ['user', 'assistant', 'toolResult'].includes(m.role)).map(m => m.role + ':' + (m.timestamp ?? '') + ':' + textOf(m.content).length).join('|');
 function renderMessages(chat, messages) {
   chat.preview = null;
   clear(chat);
@@ -597,7 +627,7 @@ function renderMessages(chat, messages) {
     if (message.role === 'toolResult') replay({ type: 'tool_execution_end', toolCallId: message.toolCallId, result: { content: message.content }, isError: message.isError });
   }
   chat.tools.clear();
-  if (chat === active) { pinned = true; scroll.scrollTop = scroll.scrollHeight; }
+  if (chat === active) { renderForks(); pinned = true; scroll.scrollTop = scroll.scrollHeight; }
 }
 // Reads the session a chat's Pi now has open, so the footer and history follow it.
 async function syncState(chat = active) {

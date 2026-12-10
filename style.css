@@ -185,6 +185,7 @@ blockquote { margin-inline: 0; border-left: 2px solid var(--accent); padding-lef
 .artifact-bar > span { color: var(--muted); font: 11px/1.5 ui-monospace, monospace; letter-spacing: .08em; }
 .artifact-bar button { padding: 4px 9px; font-size: 12px; }
 .artifact-frame { height: 160px; transition: height .15s; border-top: 1px solid var(--line); background: white; }
+.artifact-frame.instant { transition: none; }
 .artifact iframe { display: block; width: 100%; height: 100%; border: 0; background: white; }
 .artifact-source { max-height: 420px; margin: 0; border-top: 1px solid var(--line); border-radius: 0; }
 @media (max-width: 650px) { .artifact-bar { flex-wrap: wrap; } .artifact-name { min-width: 45%; } }
