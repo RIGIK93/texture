@@ -57,13 +57,16 @@ function setWorkspace(cwd) {
   emit({ type: 'texture_workspace', cwd });
 }
 
+// One Pi per chat. A chat you open while the one you are on is idle takes over that chat's Pi (see adoptChat),
+// so normally a single Pi runs; one that is still working keeps its own while the next chat gets a new one.
 function startChat(chatId) {
   if (typeof chatId !== 'string' || !chatIdPattern.test(chatId) || chats.has(chatId) || !workspace) throw Error('Invalid chat');
   const args = ['--mode', 'rpc', ...(smoke ? ['--no-session', '--no-extensions'] : [])];
   // Only fixed arguments reach the Windows shell, to support the pi.cmd shim.
   const proc = spawn('pi', args, { cwd: workspace, windowsHide: true, shell: process.platform === 'win32' });
+  proc.chatId = chatId;
   chats.set(chatId, proc);
-  const live = () => chats.get(chatId) === proc;
+  const live = () => chats.get(proc.chatId) === proc;
   let buffer = '', stderr = '';
   proc.stderr.setEncoding('utf8').on('data', chunk => { stderr = (stderr + chunk).slice(-2000); });
   proc.stdout.setEncoding('utf8').on('data', chunk => {
@@ -73,21 +76,29 @@ function startChat(chatId) {
     for (const line of lines) {
       let record;
       try { record = JSON.parse(line); } catch { continue; }
-      emit({ ...record, chatId });
+      emit({ ...record, chatId: proc.chatId });
     }
   });
   proc.stdin.on('error', () => {}); // Writes report errors through send(); startup failures through the process.
-  proc.on('error', error => {
+  const ended = message => {
     if (!live()) return;
-    chats.delete(chatId);
-    emit({ type: 'texture_offline', chatId, message: 'Could not start Pi. Check that pi is on PATH. ' + error.message });
-  });
-  proc.on('close', (code, signal) => {
-    if (!live()) return;
-    chats.delete(chatId);
-    emit({ type: 'texture_offline', chatId, message: 'Pi exited (' + (code ?? signal) + '). ' + stderr });
-  });
+    chats.delete(proc.chatId);
+    emit({ type: 'texture_offline', chatId: proc.chatId, message });
+  };
+  proc.on('error', error => ended('Could not start Pi. Check that pi is on PATH. ' + error.message));
+  proc.on('close', (code, signal) => ended('Pi exited (' + (code ?? signal) + '). ' + stderr));
   return send(chatId, { type: 'get_state', id: randomUUID() });
+}
+// Hands a running Pi from one chat to another; false when there is none to hand over.
+function adoptChat(fromId, toId) {
+  if (typeof toId !== 'string' || !chatIdPattern.test(toId) || chats.has(toId)) throw Error('Invalid chat');
+  const proc = chats.get(fromId);
+  if (!proc || proc.exitCode !== null || proc.signalCode !== null) return false;
+  chats.delete(fromId);
+  proc.chatId = toId;
+  chats.set(toId, proc);
+  send(toId, { type: 'get_state', id: randomUUID() });
+  return true;
 }
 
 function handle(channel, fn) {
@@ -119,6 +130,7 @@ handle('openArtifact', async (name, title) => {
   await preview.loadURL(pageURLFor(name));
 });
 handle('openChat', chatId => startChat(chatId));
+handle('adoptChat', (fromId, toId) => adoptChat(fromId, toId));
 handle('closeChat', chatId => stopChat(chatId));
 handle('folder', async () => {
   const { filePaths, canceled } = await dialog.showOpenDialog(win, { properties: ['openDirectory'] });
@@ -201,7 +213,7 @@ const rpcCommands = {
   get_commands: [], get_state: [], get_messages: [], get_session_stats: [], get_last_assistant_text: [],
   get_available_models: [], set_model: ['provider', 'modelId'],
   get_available_thinking_levels: [], set_thinking_level: ['level'],
-  compact: ['customInstructions'], set_session_name: ['name'],
+  compact: ['customInstructions'], set_session_name: ['name'], new_session: [],
   get_fork_messages: [], fork: ['entryId'], clone: [], export_html: ['outputPath'], switch_session: ['sessionPath'],
 };
 handle('rpc', (chatId, id, type, params = {}) => {
@@ -275,6 +287,29 @@ handle('sessions', async () => {
   const sessions = read.filter(s => s.messages).sort((a, b) => b.modified - a.modified).slice(0, 60).map(({ ids, users, ...rest }) => rest);
   listedSessions = new Set(sessions.map(s => s.path));
   return sessions;
+});
+
+// The messages of a saved chat, read straight from its file so it shows while Pi is still opening it. Pi keeps a
+// chat as a tree; the conversation on screen is the path from the latest entry back to the start.
+handle('readTranscript', async path => {
+  if (typeof path !== 'string' || (!listedSessions.has(path) && !usageOpened.has(path))) throw Error('Unknown session');
+  const { size } = await stat(path);
+  if (size > 40 * 1024 * 1024) return null;
+  const byId = new Map();
+  let last;
+  for (const line of (await readFile(path, 'utf8')).split('\n')) {
+    if (!line.startsWith('{')) continue;
+    let entry;
+    try { entry = JSON.parse(line); } catch { continue; }
+    if (!entry.id || entry.type === 'session') continue;
+    byId.set(entry.id, entry);
+    last = entry;
+  }
+  const messages = [];
+  for (let entry = last, guard = 0; entry && guard < 1_000_000; entry = byId.get(entry.parentId), guard++) {
+    if (entry.type === 'message' && ['user', 'assistant', 'toolResult'].includes(entry.message?.role)) messages.push(entry.message);
+  }
+  return messages.reverse();
 });
 
 // Project paths for @ completions: git's view of the project when it is a repository, otherwise a bounded walk.

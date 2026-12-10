@@ -4,6 +4,7 @@ let listener;
 contextBridge.exposeInMainWorld('pi', {
   folder: () => ipcRenderer.invoke('pi:folder'),
   openChat: chatId => ipcRenderer.invoke('pi:openChat', chatId),
+  adoptChat: (fromId, toId) => ipcRenderer.invoke('pi:adoptChat', fromId, toId),
   closeChat: chatId => ipcRenderer.invoke('pi:closeChat', chatId),
   prompt: (chatId, message, images) => ipcRenderer.invoke('pi:prompt', chatId, message, images),
   pickFiles: () => ipcRenderer.invoke('pi:pickFiles'),
@@ -25,6 +26,7 @@ contextBridge.exposeInMainWorld('pi', {
   usage: () => ipcRenderer.invoke('pi:usage'),
   openSessionFile: path => ipcRenderer.invoke('pi:openSessionFile', path),
   copyText: text => ipcRenderer.invoke('pi:copyText', text),
+  readTranscript: path => ipcRenderer.invoke('pi:readTranscript', path),
   reply: (chatId, id, value) => ipcRenderer.invoke('pi:reply', chatId, id, value),
   onEvent: callback => { listener = callback; ipcRenderer.on('pi:event', (_event, record) => callback(record)); },
 });

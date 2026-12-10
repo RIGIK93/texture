@@ -25,6 +25,10 @@
   if (logo.width !== 22 || logo.height !== 22) throw Error('Sidebar logo is not shown: ' + JSON.stringify(logo));
   // The sidebar collapses (button or Ctrl+B) and keeps a width between its limits.
   const sidebar = document.querySelector('#sidebar');
+  // The test shares the app's saved settings, so put yours back afterwards.
+  const savedSide = { width: localStorage.getItem('sideWidth'), collapsed: localStorage.getItem('sideCollapsed') };
+  setSideCollapsed(false);
+  setSideWidth(300);
   document.querySelector('#collapse').click();
   if (sidebar.offsetWidth || document.querySelector('#expand').hidden) throw Error('Sidebar did not collapse');
   document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'b', ctrlKey: true, bubbles: true }));
@@ -32,11 +36,13 @@
   const handle = document.querySelector('#side-resize');
   handle.focus();
   handle.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
-  if (sidebar.offsetWidth !== 296) throw Error('Sidebar did not widen: ' + sidebar.offsetWidth);
+  if (sidebar.offsetWidth !== 316) throw Error('Sidebar did not widen: ' + sidebar.offsetWidth);
   setSideWidth(9999);
   if (sidebar.offsetWidth !== 520) throw Error('Sidebar width is not capped: ' + sidebar.offsetWidth);
   handle.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
   if (sidebar.offsetWidth !== 280 || localStorage.getItem('sideWidth') !== '280') throw Error('Double-click did not reset the width');
+  if (savedSide.width) setSideWidth(Number(savedSide.width)); else localStorage.removeItem('sideWidth');
+  setSideCollapsed(!!savedSide.collapsed);
   // Typing while nothing is focused moves the focus to the message box; shortcuts and Tab do not.
   document.activeElement?.blur();
   document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true }));
@@ -119,6 +125,12 @@
     throw Error('History is not sorted by your last message: ' + historyOrder.join(' | '));
   [...document.querySelectorAll('#history button')].find(b => b.textContent.includes('Fixture chat')).click();
   await until(() => document.querySelector('#transcript').textContent.includes('Fixture reply.'), 'Opening a saved chat did not show its messages');
+  // The chat is first shown from its file (the path back from the latest entry), then kept when Pi's copy matches.
+  const fixtureFile = sessions.find(s => s.name === 'Fixture chat').path;
+  const fromFile = await pi.readTranscript(fixtureFile);
+  if (fromFile.map(m => m.role).join(',') !== 'user,assistant,toolResult,assistant,user,assistant') throw Error('Reading the chat from its file is wrong: ' + JSON.stringify(fromFile));
+  await until(() => !active.opening, 'Fixture chat did not finish opening');
+  if (active.el.querySelectorAll('.message.user').length !== 2 || active.el.textContent.split('Fixture reply.').length !== 2) throw Error('Opening the chat showed it twice: ' + active.el.textContent);
   const shown = document.querySelector('#transcript').textContent;
   if (!shown.includes('List the files') || !shown.includes('Tool · bash') || !shown.includes('Finished')) throw Error('Saved chat was not fully shown: ' + shown);
   await until(() => document.querySelector('#history .active')?.textContent.includes('Fixture chat'), 'Opened chat is not highlighted in history');

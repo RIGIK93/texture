@@ -505,7 +505,10 @@ $('thinking-level').onclick = async () => {
 // front and chats still working stay open; an idle chat is closed when you leave it, since Pi has saved it.
 const chats = new Map();
 let active;
-function createChat() {
+// The chat you are leaving hands its Pi to the new one when it is idle, so opening a chat does not wait for Pi to
+// start. A new chat then starts a fresh session on it; a saved one switches to its session.
+const canHandOver = chat => chat && chat.ready && !chat.busy && !chat.opening && !chat.handedOver;
+function createChat({ from, fresh } = {}) {
   const chat = { id: crypto.randomUUID(), el: document.createElement('section'), ready: false, busy: false, opening: false,
     partial: null, tools: new Map(), title: '', draft: '', attachments: [], scrollTop: 0, pinned: true };
   chat.whenReady = new Promise(resolve => { chat.resolveReady = resolve; });
@@ -513,7 +516,21 @@ function createChat() {
   chat.el.hidden = true;
   transcripts.append(chat.el);
   chats.set(chat.id, chat);
-  pi.openChat(chat.id).catch(err => { chat.resolveReady(false); error(err.message ?? String(err), chat); });
+  const start = () => pi.openChat(chat.id).catch(err => { chat.resolveReady(false); error(err.message ?? String(err), chat); });
+  if (!canHandOver(from)) { start(); return chat; }
+  from.handedOver = true;
+  Object.assign(chat, { opening: true, model: from.model, thinking: from.thinking });
+  pi.adoptChat(from.id, chat.id).then(async adopted => {
+    if (!adopted) return start();
+    if (!fresh) return;
+    try {
+      if (!await chat.whenReady) return;
+      await rpc('new_session', undefined, chat);
+      await syncState(chat);
+    } catch (err) { if (chats.has(chat.id)) error(err.message ?? String(err), chat); }
+    chat.opening = false;
+    if (chat === active) { controls(); prompt.focus(); }
+  }, start);
   return chat;
 }
 function activate(chat) {
@@ -539,7 +556,7 @@ function activate(chat) {
 function closeChat(chat) {
   chats.delete(chat.id);
   chat.el.remove();
-  pi.closeChat(chat.id).catch(() => {});
+  if (!chat.handedOver) pi.closeChat(chat.id).catch(() => {});
   for (const [id, request] of pending) if (request.chat === chat) { pending.delete(id); request.reject(Error('Chat closed')); }
 }
 
@@ -557,6 +574,14 @@ function choose(title, options) {
 // Re-render a chat from Pi's copy of its session (after opening a saved chat, a fork or a clone).
 async function reloadTranscript(chat = active) {
   const { messages = [] } = await rpc('get_messages', undefined, chat);
+  // Already showing these messages, read from the session file while Pi opened it: keep them as they are.
+  if (chat.preview && chat.preview === transcriptKey(messages)) { chat.preview = null; return; }
+  renderMessages(chat, messages);
+}
+// Enough to tell two transcripts apart: each message's role, time and length.
+const transcriptKey = messages => messages.map(m => m.role + ':' + (m.timestamp ?? '') + ':' + textOf(m.content).length).join('|');
+function renderMessages(chat, messages) {
+  chat.preview = null;
   clear(chat);
   const replay = event => onEvent({ ...event, chatId: chat.id });
   for (const message of messages) {
@@ -682,9 +707,15 @@ function renderForks() {
 }
 async function openSaved(path) {
   unread.delete(path);
-  const chat = createChat();
+  const chat = createChat({ from: active });
   Object.assign(chat, { sessionFile: path, opening: true });
   activate(chat);
+  // Show the conversation from its file straight away; Pi takes a moment to open it.
+  pi.readTranscript(path).then(messages => {
+    if (!messages || !chat.opening || chat.el.querySelector('.message.user, .message.assistant')) return;
+    renderMessages(chat, messages);
+    chat.preview = transcriptKey(messages);
+  }).catch(() => {});
   try {
     if (!await chat.whenReady) throw Error('Pi did not start for this chat.');
     const result = await rpc('switch_session', { sessionPath: path }, chat);
@@ -1042,11 +1073,11 @@ $('send').onclick = async () => {
 $('folder').onclick = async () => {
   try { await pi.folder(); } catch (err) { error(err.message); }
 };
-// A new chat gets its own Pi, so the one you leave can keep working.
+// A new chat takes over the Pi of the one you leave when that is idle; one still working keeps its own.
 $('new').onclick = () => {
   showView(null);
   if (active && !active.busy && !active.opening && !active.el.childElementCount) return prompt.focus(); // already on an empty chat
-  activate(createChat());
+  activate(createChat({ from: active, fresh: true }));
 };
 
 // Rename the chat in place: click its name in the top bar, Enter saves, Escape cancels.
