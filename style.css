@@ -12,7 +12,7 @@
   background: var(--bg);
 }
 * { box-sizing: border-box; }
-body { margin: 0; height: 100vh; display: flex; overflow: hidden; }
+body { margin: 0; height: 100vh; height: 100dvh; display: flex; overflow: hidden; }
 [hidden] { display: none !important; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 button { font: inherit; font-size: 13px; color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 5px 11px; cursor: pointer; }
@@ -54,6 +54,8 @@ body.side-resizing iframe { pointer-events: none; }
 @media (prefers-reduced-motion: reduce) { .history-working::before { animation: none; } }
 .side-item.active { background: var(--panel); }
 .side-user { display: flex; align-items: center; gap: 10px; padding: 10px; border-top: 1px solid var(--line); }
+.side-link { margin-left: auto; padding: 3px 8px; font-size: 12px; color: var(--muted); background: none; border-color: transparent; }
+.side-link:hover { color: var(--text); border-color: var(--line); }
 .avatar { width: 24px; height: 24px; border-radius: 50%; background: var(--accent); color: #1f1e1d; display: grid; place-items: center; font-size: 13px; font-weight: 700; }
 
 /* Main */
@@ -173,7 +175,21 @@ footer { padding: 8px 0 10px; }
 .context-bar { grid-column: 2; height: 4px; margin-top: 4px; border-radius: 2px; background: linear-gradient(to right, var(--accent) var(--used), var(--line) var(--used)); }
 .primary { background: var(--accent); color: #1f1e1d; font-weight: 700; border-color: transparent; }
 .actions { display: flex; gap: 8px; }
-@media (max-width: 700px) { .sidebar { display: none; } }
+/* Phones: the sidebar slides over the chat, opened with the panel button and closed by tapping outside it. */
+.side-backdrop { display: none; }
+@media (max-width: 700px) {
+  body { padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+  .sidebar, body.side-collapsed .sidebar { display: flex; position: fixed; z-index: 50; top: 0; bottom: 0; left: 0; width: min(86vw, 320px);
+    padding-top: calc(10px + env(safe-area-inset-top)); padding-bottom: calc(10px + env(safe-area-inset-bottom));
+    transform: translateX(-102%); transition: transform .2s ease; visibility: hidden; }
+  body.side-open .sidebar { transform: none; visibility: visible; box-shadow: 0 0 40px #0009; }
+  body.side-open .side-backdrop { display: block; position: fixed; inset: 0; z-index: 40; background: #0007; }
+  .side-resize, body.side-collapsed .side-resize { display: none; }
+  .nav-item, .side-item { padding-top: 10px; padding-bottom: 10px; }
+  .bar .panel-toggle { margin-left: -6px; }
+  .message-actions button { width: 36px; height: 36px; }
+}
+@media (max-width: 700px) and (prefers-reduced-motion: reduce) { .sidebar { transition: none; } }
 pre, code { font-family: ui-monospace, monospace; font-size: .9em; background: #121110; border-radius: 6px; }
 pre { padding: 12px; overflow: auto; white-space: pre; }
 :not(pre) > code { padding: 2px 5px; }
@@ -267,3 +283,35 @@ dialog input, dialog textarea, dialog select { width: 100%; font: inherit; }
 ::-webkit-scrollbar-thumb { background: #4a4a46; background-clip: padding-box; border: 3px solid transparent; border-radius: 10px; min-height: 36px; }
 ::-webkit-scrollbar-thumb:hover { background-color: #6a6a64; }
 ::-webkit-scrollbar-thumb:active { background-color: #85837b; }
+
+/* Texture server (web.js): connecting, the folder picker, files shown from the server. */
+#connection-banner { position: fixed; z-index: 60; top: env(safe-area-inset-top); left: 50%; transform: translateX(-50%); margin-top: 8px; padding: 6px 14px;
+  border-radius: 999px; background: var(--panel); border: 1px solid var(--line); color: var(--muted); font-size: 13px; box-shadow: 0 4px 20px #0006; }
+.connect-dialog form, .folder-dialog, .file-dialog { display: flex; flex-direction: column; gap: 12px; }
+.connect-dialog label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--muted); }
+.connect-dialog input { padding: 8px 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); color: var(--text); }
+.connect-note { margin: 0; color: var(--muted); font-size: 14px; }
+.connect-note.error { color: #e5806b; }
+button.primary { background: var(--accent); border-color: var(--accent); color: #1f1e1d; font-weight: 600; }
+dialog .actions { display: flex; gap: 8px; }
+.folder-dialog { width: min(560px, calc(100% - 24px)); max-height: calc(100dvh - 48px); }
+.folder-shortcuts { display: flex; gap: 6px; flex-wrap: wrap; }
+.folder-path { margin: 0; font: 13px/1.4 ui-monospace, monospace; color: var(--muted); overflow-wrap: anywhere; }
+.folder-list { list-style: none; margin: 0; padding: 4px; overflow: auto; min-height: 120px; max-height: 50dvh; border: 1px solid var(--line); border-radius: 10px; }
+.folder-list button { width: 100%; text-align: left; border: 0; background: none; padding: 8px 10px; font-size: 14px; }
+.folder-list button:hover { background: var(--line); }
+.folder-empty { padding: 8px 10px; color: var(--muted); font-size: 14px; }
+.file-dialog { width: min(900px, calc(100% - 24px)); max-height: calc(100dvh - 48px); }
+.file-dialog h2 { font: 13px/1.4 ui-monospace, monospace; color: var(--muted); overflow-wrap: anywhere; }
+.file-text { margin: 0; overflow: auto; max-height: 70dvh; font-size: 13px; white-space: pre; }
+.file-image { max-width: 100%; max-height: 70dvh; object-fit: contain; align-self: center; }
+
+/* Home server: handing chats between the laptop and the server. */
+.bar-action { margin-left: auto; flex: none; padding: 4px 10px; font-size: 12px; color: var(--muted); background: none; }
+.bar-action:hover:not(:disabled) { color: var(--text); background: var(--panel); }
+.bar-action + .bar-action { margin-left: 6px; }
+.server-form { display: flex; flex-direction: column; gap: 12px; }
+.server-form label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--muted); }
+.server-form input { padding: 8px 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); color: var(--text); }
+.server-form p { margin: 0; font-size: 14px; }
+.server-form .actions { flex-wrap: wrap; }

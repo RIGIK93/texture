@@ -1,0 +1,19 @@
+{
+  "appId": "io.github.rigik93.texture",
+  "appName": "Texture",
+  "webDir": "www",
+  "backgroundColor": "#262624",
+  "server": {
+    "cleartext": true
+  },
+  "android": {
+    "allowMixedContent": true
+  },
+  "plugins": {
+    "SystemBars": {
+      "insetsHandling": "native",
+      "initialViewportFitValueHint": "cover",
+      "style": "DARK"
+    }
+  }
+}

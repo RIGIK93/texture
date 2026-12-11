@@ -13,24 +13,39 @@
   "scripts": {
     "start": "electron .",
     "test": "electron . --smoke-test",
+    "test:server": "node tools/server-test.cjs",
+    "test:handoff": "node tools/handoff-test.cjs",
+    "serve": "node server.cjs",
+    "android:sync": "node tools/build-web.cjs && cap sync android",
+    "android:build": "npm run android:sync && cd android && ./gradlew --no-daemon assembleDebug",
     "logo": "python3 tools/make-logo.py icon.svg index.html && electron tools/render-icon.cjs",
     "dist": "electron-builder --linux deb"
   },
   "dependencies": {
     "dompurify": "3.5.1",
     "katex": "0.19.1",
-    "marked": "18.4.1"
+    "marked": "18.4.1",
+    "ws": "8.23.2"
   },
   "devDependencies": {
+    "@capacitor/android": "9.1.1",
+    "@capacitor/cli": "9.1.1",
+    "@capacitor/core": "9.1.1",
     "electron": "45.6.1",
     "electron-builder": "^26.18.0"
   },
   "build": {
     "appId": "io.github.rigik93.texture",
     "productName": "Texture",
-    "asarUnpack": ["packages.mjs"],
+    "asarUnpack": [
+      "packages.mjs"
+    ],
     "files": [
       "main.cjs",
+      "backend.cjs",
+      "handoff.cjs",
+      "sync.cjs",
+      "server-preload.cjs",
       "packages.mjs",
       "preload.cjs",
       "renderer.js",

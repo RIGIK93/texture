@@ -1,9 +1,9 @@
-name: Release .deb
+name: Release
 
 on:
   release:
     types: [published]
-  # Build for an existing release by hand: Actions → Release .deb → Run workflow.
+  # Build for an existing release by hand: Actions → Release → Run workflow.
   workflow_dispatch:
     inputs:
       tag:
@@ -37,5 +37,50 @@ jobs:
           npm version --no-git-tag-version --allow-same-version "$version"
       - run: npm run dist
       - run: gh release upload "$TAG" dist/*.deb --clobber
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+  # The Android app. Signed with the key in the repository secrets (see docs/android.md), so each release installs
+  # over the last one; without them it is signed with a throwaway debug key instead.
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: android-actions/setup-android@v3
+      - run: npm ci
+      - run: npm run android:sync
+      - name: Build
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          TEXTURE_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          TEXTURE_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          TEXTURE_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          export TEXTURE_VERSION=$(node -e '
+            const m = /^v?(\d+)(?:\.(\d+))?(?:\.(\d+))?(-[0-9A-Za-z.-]+)?$/.exec(process.env.TAG);
+            if (!m) { console.error("Tag is not a version: " + process.env.TAG); process.exit(1); }
+            console.log(`${m[1]}.${m[2] ?? 0}.${m[3] ?? 0}${m[4] ?? ""}`);')
+          cd android
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/texture.jks"
+            export TEXTURE_KEYSTORE="$RUNNER_TEMP/texture.jks"
+            ./gradlew --no-daemon assembleRelease
+            cp app/build/outputs/apk/release/app-release.apk "../texture_${TEXTURE_VERSION}.apk"
+          else
+            echo "::warning::No signing key in the repository secrets: the APK is debug-signed and will not install over a differently signed one."
+            ./gradlew --no-daemon assembleDebug
+            cp app/build/outputs/apk/debug/app-debug.apk "../texture_${TEXTURE_VERSION}.apk"
+          fi
+      - run: gh release upload "$TAG" texture_*.apk --clobber
         env:
           GH_TOKEN: ${{ github.token }}

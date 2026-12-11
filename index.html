@@ -21,19 +21,23 @@
       <button id="folder" class="nav-item"><span class="icon">▤</span>Open folder</button>
       <button id="packages-nav" class="nav-item"><span class="icon">⧉</span>Packages</button>
       <button id="usage-nav" class="nav-item"><span class="icon">$</span>Usage</button>
+      <button id="server-nav" class="nav-item" hidden><span class="icon">⇅</span>Home server</button>
     </nav>
     <div class="side-group">
       <div class="group-label" id="cwd"></div>
       <ul id="history" class="history" aria-label="Chat history"></ul>
     </div>
-    <div class="side-user"><span class="avatar">π</span>Pi <span class="muted">· Desktop</span></div>
+    <div class="side-user"><span class="avatar">π</span>Pi <span class="muted" id="where">· Desktop</span><button id="disconnect" class="side-link" type="button" hidden>Disconnect</button></div>
   </aside>
+  <div class="side-backdrop" id="side-backdrop"></div>
   <div id="side-resize" class="side-resize" role="separator" aria-orientation="vertical" aria-label="Sidebar width" aria-controls="sidebar" tabindex="0" title="Drag to resize · double-click to reset"></div>
   <div class="main">
     <header class="bar">
       <button id="expand" class="panel-toggle" type="button" title="Show sidebar (Ctrl+B)" aria-label="Show sidebar" aria-controls="sidebar" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="3"/><path d="M9.5 4.5v15"/></svg></button>
       <button id="rename" class="title-button" type="button" title="Rename chat" disabled><span id="chat-title" class="title">Texture</span><svg class="edit-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4zM13.5 6.5l4 4"/></svg></button>
       <input id="title-input" class="title-input" maxlength="200" aria-label="Chat name" hidden>
+      <button id="to-server" class="bar-action" type="button" title="Move this chat and its folder to your home server, which carries on with it" hidden>Send to server</button>
+      <button id="bring-back" class="bar-action" type="button" title="Move this chat and its folder back to the laptop" hidden>Bring back to laptop</button>
     </header>
     <main id="packages" hidden>
       <div class="column">
@@ -93,6 +97,16 @@
     </footer>
   </div>
   <button id="quote" type="button" title="Quote in your reply (Ctrl+Shift+Q)" hidden>❝ Quote</button>
+  <dialog id="server-dialog">
+    <form id="server-form" class="server-form">
+      <h2>Home server</h2>
+      <p class="muted">A Texture server keeps chats running while this laptop sleeps. Send a chat there with <b>Send to server</b>; bring it back from the server window.</p>
+      <label>Server address<input id="server-url" type="url" placeholder="https://texture.example.com" required></label>
+      <label>Access key<input id="server-key" type="password" placeholder="Shown in the server's log when it starts" autocomplete="off"></label>
+      <p id="server-note" class="muted" role="status"></p>
+      <div class="actions"><button type="button" id="server-forget">Forget</button><button type="button" id="server-close">Close</button><button type="button" id="server-open">Open server window</button><button class="primary">Save</button></div>
+    </form>
+  </dialog>
   <dialog id="extension-dialog">
     <form method="dialog">
       <h2 id="dialog-title"></h2><p id="dialog-description"></p>

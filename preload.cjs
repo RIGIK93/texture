@@ -27,6 +27,11 @@ contextBridge.exposeInMainWorld('pi', {
   openSessionFile: path => ipcRenderer.invoke('pi:openSessionFile', path),
   copyText: text => ipcRenderer.invoke('pi:copyText', text),
   readTranscript: path => ipcRenderer.invoke('pi:readTranscript', path),
+  serverSettings: () => ipcRenderer.invoke('pi:serverSettings'),
+  setServer: (url, key) => ipcRenderer.invoke('pi:setServer', url, key),
+  forgetServer: () => ipcRenderer.invoke('pi:forgetServer'),
+  openServerWindow: () => ipcRenderer.invoke('pi:openServerWindow'),
+  sendToServer: sessionFile => ipcRenderer.invoke('pi:sendToServer', sessionFile),
   reply: (chatId, id, value) => ipcRenderer.invoke('pi:reply', chatId, id, value),
   onEvent: callback => { listener = callback; ipcRenderer.on('pi:event', (_event, record) => callback(record)); },
 });

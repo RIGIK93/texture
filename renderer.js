@@ -61,7 +61,7 @@ function sanitizePage(source) {
   page.head.append(sizer);
   return '<!doctype html>' + page.documentElement.outerHTML;
 }
-const pageURL = name => 'texture-artifact://preview/' + encodeURIComponent(name);
+const pageURL = name => window.pi.pageURL ? pi.pageURL(name) : 'texture-artifact://preview/' + encodeURIComponent(name);
 
 function artifactCard(embed) {
   const source = embed.dataset.source;
@@ -303,6 +303,7 @@ function textOf(content) {
   return typeof content === 'string' ? content : (content ?? []).filter(block => block.type === 'text').map(block => block.text).join('\n\n');
 }
 
+let serverConfigured = false, handoffText = null; // see Home server below
 function controls() {
   const chat = active ?? {};
   prompt.disabled = !chat.ready || chat.opening;
@@ -322,7 +323,80 @@ function controls() {
   // When the chat is idle the status shows what the session has cost so far; hover it for the details.
   const state = chat.opening ? 'opening' : !chat.ready ? 'connecting' : chat.busy ? 'working' : 'ready';
   $('status').dataset.state = state;
-  $('status').textContent = { opening: 'Opening…', connecting: 'Connecting…', working: 'Working…' }[state] ?? money(chat.stats?.cost);
+  $('status').textContent = handoffText ?? { opening: 'Opening…', connecting: 'Connecting…', working: 'Working…' }[state] ?? money(chat.stats?.cost);
+  // Handing a saved, idle chat between the laptop and the home server.
+  const movable = !!(chat.ready && !chat.busy && !chat.opening && chat.sessionFile && !view && !handoffText);
+  $('to-server').hidden = !serverConfigured || pi.remote;
+  $('to-server').disabled = !movable;
+  $('bring-back').hidden = !window.textureDesktop;
+  $('bring-back').disabled = !movable;
+}
+
+// Home server (desktop app): set it up, send chats to it, and bring them back from its window.
+function setHandoff(text) { handoffText = text; controls(); }
+if (pi.serverSettings) {
+  $('server-nav').hidden = false;
+  pi.serverSettings().then(s => { serverConfigured = !!s; controls(); });
+  const note = (text, bad) => { $('server-note').textContent = text; $('server-note').style.color = bad ? '#e5806b' : ''; };
+  $('server-nav').onclick = async () => {
+    const s = await pi.serverSettings();
+    $('server-url').value = s?.url ?? '';
+    $('server-key').value = '';
+    $('server-key').placeholder = s ? 'Saved (enter a new one to change it)' : 'Shown in the server\'s log when it starts';
+    $('server-forget').hidden = $('server-open').hidden = !s;
+    note(s ? 'Connected to ' + s.url + '.' : '');
+    $('server-dialog').showModal();
+  };
+  $('server-form').addEventListener('submit', async event => {
+    event.preventDefault();
+    const key = $('server-key').value.trim();
+    if (!key) return note('Enter the access key.', true);
+    note('Checking…');
+    try {
+      const saved = await pi.setServer($('server-url').value, key);
+      serverConfigured = true; controls();
+      $('server-key').value = '';
+      $('server-forget').hidden = $('server-open').hidden = false;
+      note('Saved. ' + (saved.encrypted ? 'The key is kept in your system keyring.' : 'Your system has no keyring, so the key is saved unencrypted in Texture\'s settings.'));
+    } catch (err) { note(err.message.replace(/^Error invoking remote method '[^']+': (?:Error: )?/, ''), true); }
+  });
+  $('server-close').onclick = () => $('server-dialog').close();
+  $('server-open').onclick = () => { $('server-dialog').close(); pi.openServerWindow().catch(err => error(err.message)); };
+  $('server-forget').onclick = async () => {
+    if (!confirm('Forget this server? Chats already on it stay there.')) return;
+    await pi.forgetServer(); serverConfigured = false; controls(); $('server-dialog').close();
+  };
+  $('to-server').onclick = async () => {
+    const chat = active;
+    if (!chat?.sessionFile) return;
+    setHandoff('Sending to server…');
+    try {
+      const result = await pi.sendToServer(chat.sessionFile);
+      if (result) {
+        closeChat(chat);
+        activate(createChat());
+        notice('Sent to your home server (' + result.remote + ', ' + result.copied + ' files copied' + (result.removed ? ', ' + result.removed + ' removed' : '') + '). It carries on in the server window; bring it back from there.');
+      }
+    } catch (err) { error(err.message.replace(/^Error invoking remote method '[^']+': (?:Error: )?/, '')); }
+    setHandoff(null); refreshHistory();
+  };
+}
+if (window.textureDesktop) {
+  textureDesktop.onProgress(text => setHandoff(text));
+  $('bring-back').onclick = async () => {
+    const chat = active;
+    if (!chat?.sessionFile) return;
+    setHandoff('Bringing back…');
+    try {
+      const result = await textureDesktop.bringBack($('cwd').textContent, chat.sessionFile);
+      if (result) {
+        closeChat(chat);
+        activate(createChat());
+        notice('Brought back to the laptop (' + result.local + ', ' + result.copied + ' files copied' + (result.removed ? ', ' + result.removed + ' removed' : '') + '). It is open in the main window.');
+      }
+    } catch (err) { error(err.message.replace(/^Error invoking remote method '[^']+': (?:Error: )?/, '')); }
+    setHandoff(null); refreshHistory();
+  };
 }
 
 function clear(chat = active) {
@@ -537,8 +611,8 @@ let active;
 // The chat you are leaving hands its Pi to the new one when it is idle, so opening a chat does not wait for Pi to
 // start. A new chat then starts a fresh session on it; a saved one switches to its session.
 const canHandOver = chat => chat && chat.ready && !chat.busy && !chat.opening && !chat.handedOver;
-function createChat({ from, fresh } = {}) {
-  const chat = { id: crypto.randomUUID(), el: document.createElement('section'), ready: false, busy: false, opening: false,
+function createChat({ from, fresh, attach } = {}) {
+  const chat = { id: attach?.chatId ?? crypto.randomUUID(), el: document.createElement('section'), ready: false, busy: false, opening: false,
     partial: null, tools: new Map(), title: '', draft: '', attachments: [], scrollTop: 0, pinned: true };
   chat.whenReady = new Promise(resolve => { chat.resolveReady = resolve; });
   chat.el.className = 'chat';
@@ -546,6 +620,7 @@ function createChat({ from, fresh } = {}) {
   transcripts.append(chat.el);
   chats.set(chat.id, chat);
   const start = () => pi.openChat(chat.id).catch(err => { chat.resolveReady(false); error(err.message ?? String(err), chat); });
+  if (attach) { rejoin(chat, attach); return chat; }
   if (!canHandOver(from)) { start(); return chat; }
   from.handedOver = true;
   Object.assign(chat, { opening: true, model: from.model, thinking: from.thinking });
@@ -561,6 +636,57 @@ function createChat({ from, fresh } = {}) {
     if (chat === active) { controls(); prompt.focus(); }
   }, start);
   return chat;
+}
+// On a Texture server, chats keep running while you are away: a page that (re)connects joins them again, showing
+// their messages so far and whatever they are still doing.
+async function rejoin(chat, info) {
+  Object.assign(chat, { opening: true, busy: !!info.busy, sessionFile: info.sessionFile ?? chat.sessionFile });
+  try {
+    const joined = await pi.attachChat(chat.id);
+    if (!joined) throw Error('This chat stopped on the server.');
+    chat.busy = !!joined.busy;
+    if (!await chat.whenReady) return;
+    const partial = chat.partial;
+    await reloadTranscript(chat);
+    if (chat.busy && partial?.node) { chat.el.append(partial.node.closest('.message')); chat.partial = partial; }
+    await syncState(chat);
+  } catch (err) { if (chats.has(chat.id)) error(err.message ?? String(err), chat); }
+  chat.opening = false;
+  if (chat === active) controls();
+}
+async function startFolder() {
+  // The server window opens on the chat just handed to the server.
+  const initial = pi.takeInitialSession?.();
+  if (initial) { await refreshHistory(); return openSaved(initial); }
+  const running = pi.running ? await pi.running().catch(() => []) : [];
+  if (!running.length) return activate(createChat());
+  let show;
+  for (const info of running) {
+    const chat = createChat({ attach: info });
+    if (!show || info.busy) show = chat;
+  }
+  activate(show);
+}
+// After the connection was down too long to catch up on what happened: rejoin the chats still running, and reopen
+// (from its saved session) the one in front if the server stopped it meanwhile.
+async function resync() {
+  for (const request of pending.values()) request.reject(Error('Lost the connection to the server'));
+  pending.clear();
+  const running = await pi.running().catch(() => null);
+  if (!running) return;
+  const byId = new Map(running.map(r => [r.chatId, r]));
+  const front = active;
+  for (const chat of [...chats.values()]) {
+    const info = byId.get(chat.id);
+    if (info) { chat.ready = false; chat.whenReady = new Promise(resolve => { chat.resolveReady = resolve; }); rejoin(chat, info); continue; }
+    if (chat !== front) { closeChat(chat); continue; }
+  }
+  if (front && !byId.has(front.id)) {
+    chats.delete(front.id);
+    if (front.sessionFile) await openSaved(front.sessionFile); else activate(createChat());
+    front.el.remove();
+  }
+  controls(); refreshHistory();
 }
 function activate(chat) {
   showView(null);
@@ -737,6 +863,10 @@ function renderForks() {
 }
 async function openSaved(path) {
   unread.delete(path);
+  if (pi.remote) {
+    const running = (await pi.running().catch(() => [])).find(r => r.sessionFile === path);
+    if (running) return activate(chats.get(running.chatId) ?? createChat({ attach: running }));
+  }
   const chat = createChat({ from: active });
   Object.assign(chat, { sessionFile: path, opening: true });
   activate(chat);
@@ -1449,17 +1579,33 @@ function setSideWidth(width, save = true) {
   $('side-resize').setAttribute('aria-valuenow', String(width));
   if (save) localStorage.setItem('sideWidth', String(width));
 }
+const narrow = matchMedia('(max-width: 700px)');
 function setSideCollapsed(collapsed) {
   document.body.classList.toggle('side-collapsed', collapsed);
-  $('expand').hidden = !collapsed;
+  $('expand').hidden = !collapsed && !narrow.matches;
   localStorage.setItem('sideCollapsed', collapsed ? '1' : '');
 }
 setSideWidth(Number(localStorage.getItem('sideWidth')) || sideDefault, false);
 setSideCollapsed(!!localStorage.getItem('sideCollapsed'));
 $('side-resize').setAttribute('aria-valuemin', String(sideMin));
 $('side-resize').setAttribute('aria-valuemax', String(sideMax));
-$('collapse').onclick = () => { setSideCollapsed(true); $('expand').focus(); };
-$('expand').onclick = () => { setSideCollapsed(false); $('collapse').focus(); };
+// On a phone the sidebar is a drawer over the chat instead: the same buttons open and close it.
+const setDrawer = open => document.body.classList.toggle('side-open', open);
+function fitSidebar() {
+  if (narrow.matches) $('expand').hidden = false; else { setDrawer(false); $('expand').hidden = !document.body.classList.contains('side-collapsed'); }
+}
+narrow.addEventListener('change', fitSidebar);
+fitSidebar();
+$('collapse').onclick = () => { if (narrow.matches) return setDrawer(false); setSideCollapsed(true); $('expand').focus(); };
+$('expand').onclick = () => { if (narrow.matches) return setDrawer(true); setSideCollapsed(false); $('collapse').focus(); };
+$('side-backdrop').onclick = () => setDrawer(false);
+// Picking a chat or a page from the drawer closes it.
+$('sidebar').addEventListener('click', event => { if (narrow.matches && event.target.closest('.side-item, .nav-item')) setDrawer(false); });
+if (pi.remote) {
+  $('where').textContent = '· Server';
+  $('disconnect').hidden = false;
+  $('disconnect').onclick = () => { if (confirm('Disconnect from this server? You will need the access key to connect again.')) pi.disconnect(); };
+}
 document.addEventListener('keydown', event => {
   if ((event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && event.key.toLowerCase() === 'b') {
     event.preventDefault();
@@ -1555,10 +1701,13 @@ function onEvent(event) {
     piCommands = []; argCache.clear(); hideMenu();
     sessions = []; unread.clear();
     prompt.value = ''; attachments = []; renderAttachments();
-    activate(createChat());
+    startFolder();
     refreshHistory();
     return;
   }
+  if (event.type === 'texture_resync') return void resync();
+  if (event.type === 'texture_handoff') return setHandoff(event.text);
+  if (event.type === 'texture_open_session') return void refreshHistory().then(() => openSaved(event.path));
   // Events carry the chat they belong to; the smoke test's synthetic events go to the chat in front.
   const chat = event.chatId ? chats.get(event.chatId) : active;
   if (!chat) return;
