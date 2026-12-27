@@ -1,5 +1,5 @@
 {
-  description = "Texture desktop development shell";
+  description = "Texture desktop app and development shell";
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
@@ -19,6 +19,36 @@
         "aarch64-linux"
         "aarch64-darwin"
       ];
+
+      linuxSystems = [
+        "x86_64-linux"
+        "aarch64-linux"
+      ];
+
+      mkPackages =
+        system:
+        let
+          pkgs = nixpkgs.legacyPackages.${system};
+          texture = pkgs.callPackage ./nix/package.nix {
+            pi = pi.packages.${system}.default;
+          };
+        in
+        {
+          inherit texture;
+          default = texture;
+        };
+
+      mkApps =
+        system:
+        let
+          pkg = (mkPackages system).default;
+        in
+        {
+          default = {
+            type = "app";
+            program = lib.getExe pkg;
+          };
+        };
 
       mkShells =
         system:
@@ -76,6 +106,13 @@
         };
     in
     {
+      packages = lib.genAttrs linuxSystems mkPackages;
+      apps = lib.genAttrs linuxSystems mkApps;
+      overlays.default = final: prev: {
+        texture = final.callPackage ./nix/package.nix {
+          pi = pi.packages.${final.stdenv.hostPlatform.system}.default;
+        };
+      };
       devShells = lib.genAttrs systems mkShells;
     };
 }
