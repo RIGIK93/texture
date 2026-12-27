@@ -36,6 +36,7 @@
     "d3": "7.9.2",
     "dompurify": "3.5.1",
     "katex": "0.19.1",
+    "lucide": "^1.47.0",
     "marked": "18.4.1",
     "pdfjs-dist": "6.5.438",
     "topojson-client": "3.1.0",
@@ -118,7 +119,10 @@
       "node_modules/pdfjs-dist/{package.json,LICENSE}",
       "node_modules/pdfjs-dist/legacy/build/{pdf,pdf.worker}.min.mjs",
       "node_modules/pdfjs-dist/wasm/{jbig2.wasm,openjpeg.wasm,LICENSE_*JBIG2,LICENSE_*OPENJPEG}",
-      "node_modules/pdfjs-dist/standard_fonts/{FoxitSymbol.pfb,FoxitDingbats.pfb,LICENSE_FOXIT}"
+      "node_modules/pdfjs-dist/standard_fonts/{FoxitSymbol.pfb,FoxitDingbats.pfb,LICENSE_FOXIT}",
+      "!node_modules/lucide/**",
+      "node_modules/lucide/dist/umd/lucide.min.js",
+      "node_modules/lucide/LICENSE"
     ],
     "linux": {
       "target": [

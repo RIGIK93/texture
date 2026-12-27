@@ -69,7 +69,7 @@ function connectorCard(group) {
     opening ? pkgOpen.add(key) : pkgOpen.delete(key);
   });
   expand.setAttribute('aria-expanded', String(!body.hidden)); expand.dataset.focusKey = 'open:' + key;
-  expand.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>';
+  expand.replaceChildren(window.lucide.createElement(window.lucide.icons.ChevronRight, { 'aria-hidden': 'true' }));
   expand.append(loginEl('span', { className: 'pkg-title' }, loginEl('strong', { textContent: server.name }),
     loginEl('span', { className: 'pkg-meta' }, loginEl('span', { className: 'connector-dot ' + dot }), words)));
   const box = switchInput(isOn(resource), server.name, 'all:' + key);
@@ -436,7 +436,7 @@ function connectorAddButton(item, added) {
   if (!pkgServers().length) return main;
   main.title = 'Add on ' + deviceLabel(pkgDevice);
   const more = opener('', '');
-  more.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
+  more.replaceChildren(window.lucide.createElement(window.lucide.icons.ChevronDown, { 'aria-hidden': 'true' }));
   more.title = 'Add on another device, or on all'; more.setAttribute('aria-label', more.title);
   return loginEl('span', { className: 'install-split' }, main, more);
 }

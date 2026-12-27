@@ -8,11 +8,16 @@
 const branchIcons = {
   tree: '<path d="M21 12h-8"/><path d="M21 6H8"/><path d="M21 18h-8"/><path d="M3 6v4c0 1.1.9 2 2 2h3"/><path d="M3 10v6c0 1.1.9 2 2 2h3"/>',
   edit: '<path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/>',
-  left: '<path d="m15 18-6-6 6-6"/>', right: '<path d="m9 18 6-6-6-6"/>',
   close: '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>', back: '<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>',
   summary: '<path d="M21 6H3"/><path d="M15 12H3"/><path d="M17 18H3"/>', name: '<path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/>',
 };
-const branchIcon = name => '<svg viewBox="0 0 24 24" aria-hidden="true">' + branchIcons[name] + '</svg>';
+const branchIcon = name => {
+  if (name === 'left' || name === 'right') {
+    const def = window.lucide?.icons?.[name === 'left' ? 'ChevronLeft' : 'ChevronRight'];
+    if (def) return window.lucide.createElement(def, { 'aria-hidden': 'true' }).outerHTML;
+  }
+  return '<svg viewBox="0 0 24 24" aria-hidden="true">' + branchIcons[name] + '</svg>';
+};
 const branchNode = (chat, id) => chat.tree ? chat.tree.nodes.find(n => n.id === id) : undefined;
 // Your messages from the start of the chat to one of them.
 function branchPath(chat, id) {

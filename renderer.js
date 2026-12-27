@@ -120,6 +120,7 @@ const terminalOnly = ['settings', 'scoped-models', 'resume', 'reload', 'import',
   .map(name => ({ name, description: 'Run this in the pi terminal app', source: 'terminal' }));
 let piCommands = [], menuItems = [], menuIndex = 0;
 const argCache = new Map();
+window.lucide?.createIcons();
 
 // On a touch screen the keyboard comes up only when you ask for it: the app focuses the message box for you (a chat
 // opening, a server connecting) only where there is no on-screen keyboard to pop up, or it is up already.
@@ -3249,7 +3250,7 @@ function renderInstalled() {
     const head = document.createElement('div'); head.className = 'pkg-head';
     const expand = button('', 'pkg-expand', null);
     expand.setAttribute('aria-expanded', String(open)); expand.dataset.focusKey = 'open:' + group.key;
-    expand.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>';
+    expand.replaceChildren(window.lucide.createElement(window.lucide.icons.ChevronRight, { 'aria-hidden': 'true' }));
     const title = document.createElement('span'); title.className = 'pkg-title';
     const name = document.createElement('strong'); name.textContent = group.title; name.title = group.pkg?.source ?? group.note;
     const meta = document.createElement('span'); meta.className = 'pkg-meta';
@@ -3477,7 +3478,7 @@ function installButton(name, className, after = () => {}) {
   if (!pkgServers().length) return main;
   main.title = 'Install on ' + deviceLabel(pkgDevice);
   const more = button('', className + ' install-more', null);
-  more.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
+  more.replaceChildren(window.lucide.createElement(window.lucide.icons.ChevronDown, { 'aria-hidden': 'true' }));
   more.title = 'Install on another device, or on all'; more.setAttribute('aria-label', more.title);
   more.setAttribute('aria-haspopup', 'menu'); more.setAttribute('aria-expanded', 'false');
   more.onclick = () => $('install-menu')?.anchor === more ? closeInstallMenu() : openInstallMenu(more, name, after);
