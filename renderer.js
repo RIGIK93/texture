@@ -118,8 +118,7 @@ const builtins = [
 // These need Pi's terminal interface, so Texture lists them and explains where to run them.
 const terminalOnly = ['settings', 'scoped-models', 'resume', 'reload', 'import', 'share', 'bug', 'trust', 'llama', 'hotkeys', 'changelog', 'quit']
   .map(name => ({ name, description: 'Run this in the pi terminal app', source: 'terminal' }));
-let piCommands = [], menuItems = [], menuIndex = 0;
-const argCache = new Map();
+let piCommands = [];
 window.lucide?.createIcons();
 
 // On a touch screen the keyboard comes up only when you ask for it: the app focuses the message box for you (a chat
@@ -1602,7 +1601,7 @@ async function setModel(chat, provider, modelId) {
   }
   saveDefaults(chat, { provider: model.provider ?? provider, modelId: model.id ?? modelId, ...(remembered ? { thinkingLevel: chat.thinking } : {}) });
   showModel(chat);
-  if (chat === active) argCache.delete('thinking');
+  if (chat === active) promptPicker.deleteCache('thinking');
   return model;
 }
 async function setThinking(chat, level) {
@@ -1952,7 +1951,7 @@ function activate(chat) {
   saveDraftSoon(); // keeps what was typed while the app started up
   $('welcome').hidden = [...chat.el.children].some(el => !el.matches('.notice'));
   showModel(chat);
-  argCache.delete('thinking'); argCache.delete('fork'); hideMenu();
+  promptPicker.deleteCache('thinking'); promptPicker.deleteCache('fork'); hideMenu();
   pinned = chat.pinned;
   scroll.scrollTop = chat.pinned ? scroll.scrollHeight : chat.scrollTop;
   showToBottom();
@@ -2021,7 +2020,7 @@ async function syncState(chat = active) {
   Object.assign(chat, { sessionFile: state.sessionFile, model: state.model, thinking: state.thinkingLevel });
   if (unsaved && chat.sessionFile) restoreDraft(chat);
   showModel(chat);
-  if (chat === active) { argCache.delete('thinking'); argCache.delete('fork'); }
+  if (chat === active) { promptPicker.deleteCache('thinking'); promptPicker.deleteCache('fork'); }
   refreshHistory();
   refreshStats(chat);
 }
@@ -2745,97 +2744,25 @@ $('composer').addEventListener('submit', async event => {
   }
 });
 const menu = $('command-menu');
-function hideMenu() { menu.hidden = true; menuItems = []; prompt.removeAttribute('aria-activedescendant'); }
-// Loads a suggestion list once, then redraws the menu if it still applies.
-function cached(key, load) {
-  if (argCache.has(key)) return argCache.get(key);
-  argCache.set(key, null);
-  load().then(value => { argCache.set(key, value); updateMenu(); }).catch(() => argCache.delete(key));
-  return null;
-}
-const rank = (items, query, key) => {
-  const q = query.toLowerCase();
-  return [...items.filter(i => key(i).toLowerCase().startsWith(q)), ...items.filter(i => !key(i).toLowerCase().startsWith(q) && key(i).toLowerCase().includes(q))];
-};
-// Each suggestion has a label, description, source and the full text it puts in the box.
-function suggestions() {
-  const text = prompt.value, caret = prompt.selectionStart;
-  let match = /^\/([\w:.-]*)$/.exec(text);
-  if (match) {
-    const all = [...builtins, ...piCommands, ...terminalOnly].filter((c, i, list) => list.findIndex(o => o.name === c.name) === i);
-    return rank(all, match[1], c => c.name).map(c => ({ label: '/' + c.name, description: (c.hint ? c.hint + '  ' : '') + (c.description ?? ''), source: c.source, value: '/' + c.name + ' ' }));
-  }
-  match = /^\/(model|thinking|fork)\s+(\S*)$/.exec(text);
-  if (match) {
-    const [, command, query] = match;
-    if (command === 'model') {
-      const models = cached('model', async () => (await rpc('get_available_models')).models) ?? [];
-      return rank(models, query, m => m.provider + '/' + m.id + ' ' + (m.name ?? '')).map(m => {
-        const current = active.model && m.provider === active.model.provider && m.id === active.model.id;
-        return { label: m.provider + '/' + m.id, description: (m.name ?? '') + (current ? ' · current' : ''), source: m.reasoning ? 'reasoning' : '', value: '/model ' + m.provider + '/' + m.id };
-      });
-    }
-    if (command === 'thinking') {
-      const levels = cached('thinking', async () => (await rpc('get_available_thinking_levels')).levels) ?? [];
-      return rank(levels, query, l => l).map(l => ({ label: l, description: l === active.thinking ? 'current' : '', source: '', value: '/thinking ' + l }));
-    }
-    const messages = cached('fork', async () => (await rpc('get_fork_messages')).messages) ?? [];
-    return rank(messages.map((m, i) => ({ n: String(i + 1), text: m.text.replace(/\s+/g, ' ') })), query, m => m.n + ' ' + m.text)
-      .map(m => ({ label: m.n, description: m.text, source: '', value: '/fork ' + m.n }));
-  }
-  // @ file references anywhere in the message, completed at the caret.
-  match = /(?:^|\s)@([^\s@]*)$/.exec(text.slice(0, caret));
-  if (match) {
-    const files = cached('files', () => pi.files()) ?? [];
-    const start = caret - match[1].length;
-    return rank(files, match[1], f => f).slice(0, 200).map(f => ({ label: '@' + f, description: '', source: f.endsWith('/') ? 'folder' : 'file',
-      value: text.slice(0, start) + f + (f.endsWith('/') ? '' : ' ') + text.slice(caret), caret: start + f.length + (f.endsWith('/') ? 0 : 1) }));
-  }
-  return [];
-}
-function updateMenu() {
-  menuItems = suggestions();
-  if (!menuItems.length) return hideMenu();
-  menuIndex = Math.min(menuIndex, menuItems.length - 1);
-  menu.replaceChildren(...menuItems.map((c, i) => {
-    const li = document.createElement('li');
-    li.id = 'command-' + i; li.role = 'option';
-    li.setAttribute('aria-selected', i === menuIndex);
-    const name = document.createElement('span'); name.className = 'command-name'; name.textContent = c.label;
-    const desc = document.createElement('span'); desc.className = 'command-desc'; desc.textContent = c.description;
-    const src = document.createElement('span'); src.className = 'command-source'; src.textContent = c.source;
-    li.append(name, desc, src);
-    li.onmousedown = e => { e.preventDefault(); pick(i); };
-    return li;
-  }));
-  menu.hidden = false;
-  prompt.setAttribute('aria-activedescendant', 'command-' + menuIndex);
-  menu.children[menuIndex].scrollIntoView({ block: 'nearest' });
-}
-function pick(i) {
-  const { value, caret = value.length } = menuItems[i];
-  prompt.value = value;
-  prompt.setSelectionRange(caret, caret);
-  prompt.focus();
-  menuIndex = 0;
-  updateMenu(); // Show argument or subfolder suggestions straight away.
-}
-prompt.addEventListener('input', () => { menuIndex = 0; updateMenu(); });
-prompt.addEventListener('click', () => { menuIndex = 0; updateMenu(); });
+const promptPicker = PromptPicker.create({
+  prompt,
+  menu,
+  bar: $('command-picker-bar'),
+  getBuiltins: () => builtins,
+  getPiCommands: () => piCommands,
+  getTerminalOnly: () => terminalOnly,
+  getActive: () => active,
+  rpc: (type, args, chat) => rpc(type, args, chat),
+  getFiles: () => pi.files(),
+  listDir: dir => pi.listDir(dir),
+});
+const hideMenu = () => promptPicker.hide();
+const updateMenu = () => promptPicker.update();
+prompt.addEventListener('input', () => promptPicker.update());
+prompt.addEventListener('click', () => promptPicker.update());
 prompt.addEventListener('blur', hideMenu);
 prompt.addEventListener('keydown', event => {
-  if (!menu.hidden && menuItems.length) {
-    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
-      event.preventDefault();
-      menuIndex = (menuIndex + (event.key === 'ArrowDown' ? 1 : -1) + menuItems.length) % menuItems.length;
-      return updateMenu();
-    }
-    if (event.key === 'Escape') { event.preventDefault(); return hideMenu(); }
-    if (event.key === 'Tab' || (event.key === 'Enter' && !event.shiftKey && !event.isComposing && prompt.value !== menuItems[menuIndex].value)) {
-      event.preventDefault();
-      return pick(menuIndex);
-    }
-  }
+  if (promptPicker.handleKeydown(event)) return;
   // A phone's keyboard has no Shift+Enter, so there Enter starts a new line and the send button sends.
   if (event.key === 'Enter' && !event.shiftKey && !event.isComposing && !touchScreen.matches) {
     event.preventDefault();
@@ -4268,7 +4195,7 @@ $('side-backdrop').onclick = () => setDrawer(false);
 {
   const side = $('sidebar');
   let drag = null;
-  const ignore = target => target.closest('textarea, input, select, .picker, .device-menu, #command-menu, dialog, .usage-chart-wrap');
+  const ignore = target => target.closest('textarea, input, select, .picker, .device-menu, .cmd-picker, #command-menu, dialog, .usage-chart-wrap');
   // Whether the touch is on something that can still scroll left (so a swipe right should scroll it, not the drawer).
   const scrolledSideways = target => { for (let el = target; el && el !== document.body; el = el.parentElement) if (el.scrollLeft > 0) return true; return false; };
   // Whether the touch is on something inside the chat that scrolls up and down itself (a long code block, a tool's
@@ -4741,7 +4668,7 @@ function loginEvent(record) {
   else if (record.done) {
     login.running = false;
     if (login.provider.connector) { const { connector } = login.provider; loginDialog.close(); return connectorSignedIn(connector); }
-    argCache.clear(); // model lists change
+    promptPicker.clearCache(); // model lists change
     const name = login.provider.name;
     const setup = login.setup, device = login.device;
     const signedIn = added => textureWelcome.signedIn({ name, added, settings: replyLimitRow(device), onStart: () => { textureWelcome.close(); activate(createChat({ device })); /* with its own Pi, which knows of the sign-in */ }, onMore: () => setup ? setUpModel() : (textureWelcome.close(), openLogin('login', '', device)) });
@@ -4823,7 +4750,7 @@ async function logoutProvider(p, device) {
   if (!confirm('Sign out of ' + p.name + '? Pi forgets its ' + (p.signedIn === 'oauth' ? 'sign-in' : 'API key') + '; new chats can’t use its models until you sign in again.')) return false;
   try {
     await pkgCallOn(device, 'logout', p.id);
-    argCache.clear();
+    promptPicker.clearCache();
     p.signedIn = null;
     return true;
   } catch (err) { alert(cleanError(err)); return false; }
@@ -4977,7 +4904,7 @@ function onEvent(event) {
     pending.clear();
     const was = { cwd: $('cwd').title, folder: $('cwd').textContent };
     $('cwd').textContent = event.folder ?? event.cwd; $('cwd').title = event.cwd;
-    piCommands = []; argCache.clear(); hideMenu();
+    piCommands = []; promptPicker.clearCache(); hideMenu();
     // The list stays while it reloads, its folders regrouped around the new one.
     for (const s of sessions) {
       if (s.device === 'local') { if (s.cwd) s.here = s.cwd === event.cwd; continue; }
@@ -5053,7 +4980,7 @@ function onEvent(event) {
       chat.busy = false;
       dropWaiting(chat); endWork(chat);
       finishedPing(chat);
-      argCache.delete('files'); argCache.delete('fork');
+      promptPicker.deleteCache('files'); promptPicker.deleteCache('fork');
       if (chat !== active) {
         if (chat.sessionFile) unread.add(chat.sessionFile);
         if (!keepsPi(chat)) closeChat(chat);

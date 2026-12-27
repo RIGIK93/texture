@@ -7,7 +7,7 @@ const { join } = require('node:path');
 const root = __dirname;
 const katexFonts = join(root, 'node_modules/katex/dist/fonts');
 const files = [
-  'message-queue.js', 'todo-list.js', 'monitors.js', 'branches.js', 'renderer.js', 'connector-picks.js', 'connectors.js', 'starter-set.js', 'reply-limit.js', 'schedule-times.js', 'scheduled.js', 'file-cards.js', 'browser-pane.js', 'provider-icons.js', 'style.css', 'welcome.js', 'web.js', 'icon.png', 'icon.svg',
+  'message-queue.js', 'todo-list.js', 'monitors.js', 'branches.js', 'prompt-picker.js', 'renderer.js', 'connector-picks.js', 'connectors.js', 'starter-set.js', 'reply-limit.js', 'schedule-times.js', 'scheduled.js', 'file-cards.js', 'browser-pane.js', 'provider-icons.js', 'style.css', 'welcome.js', 'web.js', 'icon.png', 'icon.svg',
   'node_modules/dompurify/dist/purify.min.js', 'node_modules/marked/lib/marked.umd.js',
   'node_modules/katex/dist/katex.min.js', 'node_modules/katex/dist/katex.min.css', 'node_modules/katex/dist/contrib/auto-render.min.js',
   'node_modules/lucide/dist/umd/lucide.min.js',

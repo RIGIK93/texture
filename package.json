@@ -98,6 +98,7 @@
       "welcome.js",
       "message-queue.js",
       "branches.js",
+      "prompt-picker.js",
       "todo-list.js",
       "monitors.js",
       "renderer.js",

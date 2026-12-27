@@ -661,13 +661,26 @@ footer { position: relative; padding: 8px 0 10px; }
 @media (hover: hover) { .owner-bar button:hover:not(:disabled) { border-color: var(--muted); } }
 #owner-move { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 #composer { position: relative; display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; border: 1px solid var(--line); border-radius: 14px; background: var(--panel); padding: 10px; }
-#command-menu { max-height: 320px; overflow: auto; position: absolute; left: 0; right: 0; bottom: calc(100% + 6px); margin: 0; padding: 6px; list-style: none; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 8px 24px var(--shadow); z-index: 10; }
-#command-menu li { display: flex; align-items: baseline; gap: 12px; padding: 6px 10px; border-radius: 8px; cursor: pointer; }
-#command-menu li[aria-selected="true"] { background: var(--line); }
-@media (hover: hover) { #command-menu li:hover { background: var(--line); } }
-.command-name { font-family: ui-monospace, monospace; font-size: 13px; white-space: nowrap; }
-.command-desc { flex: 1; min-width: 0; color: var(--muted); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.command-source { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .06em; }
+.cmd-picker { position: absolute; left: 0; right: 0; bottom: calc(100% + 10px); z-index: 10; pointer-events: none; }
+.command-picker-bar { position: absolute; inset: 0; pointer-events: none; z-index: 11; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11.5px; line-height: 1; }
+.command-picker-bar[hidden] { display: none; }
+.command-bar-count { position: absolute; bottom: -5px; right: 12px; padding: 0 6px; background: var(--bg); color: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+#command-menu { max-height: min(320px, 44vh); overflow: auto; margin: 0; padding: 6px 0; list-style: none; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; background: var(--bg); border: 1px solid color-mix(in srgb, var(--muted) 42%, var(--line)); border-radius: 0; pointer-events: auto; }
+#command-menu[hidden] { display: none; }
+#command-menu li { position: relative; display: flex; align-items: center; gap: 12px; padding: 3px 12px 3px 26px; cursor: pointer; line-height: 1.45; }
+#command-menu li[aria-selected="true"] { background: color-mix(in srgb, var(--text) 9%, transparent); }
+.command-caret { position: absolute; left: 8px; top: 50%; transform: translateY(-50%); display: grid; place-items: center; width: 13px; height: 13px; color: var(--accent); opacity: 0; pointer-events: none; }
+.command-caret svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+#command-menu li[aria-selected="true"] .command-caret { opacity: 1; }
+@media (hover: hover) { #command-menu li:hover:not([aria-selected="true"]) { background: color-mix(in srgb, var(--text) 4.5%, transparent); } }
+.command-name { flex: none; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 13px; white-space: nowrap; color: var(--text); }
+#command-menu[data-mode="commands"] .command-name { min-width: 16ch; }
+.command-match { background: none; color: var(--accent); font-weight: 500; text-decoration: none; }
+.command-semantic .command-name { color: var(--muted); }
+.command-desc { flex: 1; min-width: 0; color: var(--muted); font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.command-source { flex: none; color: var(--muted); font-size: 11px; opacity: .65; white-space: nowrap; }
+.command-source:empty { display: none; }
+@media (max-width: 600px) { #command-menu li { padding: 7px 12px 7px 28px; } #command-menu[data-mode="commands"] .command-name { min-width: 12ch; } }
 #composer:focus-within { border-color: var(--focus-line); }
 /* The + and send buttons: same size, same shape, same icon weight, either end of the box. */
 .plus { flex: none; width: 34px; height: 34px; padding: 0; display: grid; place-items: center; border: 1px solid var(--line); border-radius: 9px; background: none; color: var(--muted); }

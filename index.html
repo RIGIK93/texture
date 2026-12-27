@@ -19,6 +19,7 @@
   <script defer src="todo-list.js"></script>
   <script defer src="monitors.js"></script>
   <script defer src="branches.js"></script>
+  <script defer src="prompt-picker.js"></script>
   <script defer src="renderer.js"></script>
   <script defer src="connector-picks.js"></script>
   <script defer src="connectors.js"></script>
@@ -224,7 +225,10 @@
       <ul id="queue" class="queue" aria-label="Queued messages" hidden></ul>
       <form id="composer">
         <label class="sr-only" for="prompt">Message to Pi</label>
-        <ul id="command-menu" role="listbox" aria-label="Commands" hidden></ul>
+        <div class="cmd-picker">
+          <div id="command-picker-bar" class="command-picker-bar" aria-hidden="true" hidden></div>
+          <ul id="command-menu" role="listbox" aria-label="Commands" hidden></ul>
+        </div>
         <div id="attachments" aria-label="Attached images" hidden></div>
         <div id="reply-preview" class="reply-preview" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="9 17 4 12 9 7"/><path d="M20 18v-2a4 4 0 0 0-4-4H4"/></svg><div id="reply-text" class="reply-text"></div><button id="reply-drop" type="button" title="Don’t reply to this (Esc)" aria-label="Don’t reply to this">×</button></div>
         <div id="branch-strip" class="branch-strip" role="status" hidden><span class="strip-mark"></span><span class="strip-files"></span><button type="button" class="strip-summary" aria-pressed="false" title="Pi sums up what you leave behind and takes it along"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 6H3"/><path d="M15 12H3"/><path d="M17 18H3"/></svg>Summary</button><button type="button" class="strip-leave"></button></div>

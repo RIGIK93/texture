@@ -24,6 +24,7 @@ contextBridge.exposeInMainWorld('pi', {
   pickFiles: () => ipcRenderer.invoke('pi:pickFiles'),
   abort: chatId => ipcRenderer.invoke('pi:abort', chatId),
   files: () => ipcRenderer.invoke('pi:files'),
+  listDir: dir => ipcRenderer.invoke('pi:listDir', dir),
   resolvePaths: tokens => ipcRenderer.invoke('pi:resolvePaths', tokens),
   // Files Pi made (files.cjs, file-cards.js).
   fileInfo: targets => ipcRenderer.invoke('pi:fileInfo', targets),

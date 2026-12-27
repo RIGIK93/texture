@@ -1057,6 +1057,28 @@ function createBackend({ smoke = false, dataDir, piEnv = () => process.env, keep
         for (const file of files) for (let i = file.indexOf('/'); i !== -1; i = file.indexOf('/', i + 1)) dirs.add(file.slice(0, i + 1));
         return [...dirs, ...files];
       },
+      // Lists direct children of any directory (supports ~/, absolute paths, ../, and workspace-relative paths) for Tab completion.
+      listDir: async (dir = '') => {
+        if (typeof dir !== 'string' || dir.length > 4096 || dir.includes('\0')) return [];
+        const home = homedir();
+        const expanded = dir === '~' ? home : dir.startsWith('~/') ? join(home, dir.slice(2)) : dir;
+        const base = client.workspace || home;
+        const target = expanded ? (isAbsolute(expanded) ? expanded : resolve(base, expanded)) : base;
+        let entries;
+        try { entries = await readdir(target, { withFileTypes: true }); } catch { return []; }
+        const prefix = dir && !dir.endsWith('/') ? dir + '/' : dir;
+        const items = [];
+        for (const entry of entries) {
+          let isDir = entry.isDirectory();
+          if (!isDir && entry.isSymbolicLink()) {
+            try { isDir = (await stat(join(target, entry.name))).isDirectory(); } catch {}
+          }
+          items.push({ name: prefix + entry.name + (isDir ? '/' : ''), isDir });
+          if (items.length >= 1000) break;
+        }
+        items.sort((a, b) => (a.isDir === b.isDir ? a.name.localeCompare(b.name) : a.isDir ? -1 : 1));
+        return items.slice(0, 500).map(i => i.name);
+      },
       // Texture's built-in extensions are listed with Pi's, switchable like them (see togglePackageResources).
       packages: async () => {
         const list = await packageHelper('list');
