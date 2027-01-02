@@ -9,15 +9,11 @@ const taskCall = (device, method, ...args) => pkgCallOn(device, method, ...args)
 });
 const taskDevices = () => ['local', ...pkgServers().filter(d => d.status === 'online').map(d => d.id)];
 const taskPlace = device => device === 'local' ? (pi.remote ? pi.hub ? 'This phone' : 'This server' : 'This computer') : deviceOf(device).name;
-const taskIcons = {
-  run: '<path d="M6 4.5v15l12.5-7.5z"/>',
-  edit: '<path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/>',
-  remove: pkgIcons.remove,
-};
+const taskIcons = { run: 'play', edit: 'pencil', remove: 'trash-2' };
 function taskIcon(icon, label, onclick) {
   const b = loginButton('', onclick, 'pkg-icon ' + icon);
   b.title = label; b.setAttribute('aria-label', label);
-  b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true">' + taskIcons[icon] + '</svg>';
+  b.innerHTML = textureIconHTML(taskIcons[icon] ?? icon);
   return b;
 }
 function taskNote(text = '', isError = false) { $('scheduled-status').textContent = text; $('scheduled-status').classList.toggle('error', isError); }
@@ -156,7 +152,7 @@ function scheduleCard(chat, { action, task: made, before } = {}, live) {
     card.refresh(); loadTasks();
   });
   const card = loginEl('article', { className: 'message schedule-card' }, open, undo);
-  open.insertAdjacentHTML('afterbegin', '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6v6l4 2"/><circle cx="12" cy="12" r="10"/></svg>');
+  open.insertAdjacentHTML('afterbegin', textureIconHTML('clock'));
   card.refresh = () => {
     const known = tasksLoaded > since, listed = now(), gone = undone ? action === 'create' : action === 'delete' || (known && !listed);
     const task = listed ?? made;
@@ -174,10 +170,10 @@ function scheduleCard(chat, { action, task: made, before } = {}, live) {
 // The window for a new task, or to change one.
 const taskDialog = $('task-dialog');
 const taskField = id => $('task-' + id);
-async function openTask(device = 'local', task = null) {
+async function openTask(device = 'local', task = null, cwd = null) {
   const devices = taskDevices().filter(d => !taskLists.get(d)?.problem);
   if (!task) device = devices.includes(active?.device) ? active.device : devices[0] ?? 'local';
-  taskEdit = { device, task, zone: task && ['daily', 'days'].includes(task.when.type) ? task.zone : taskZone() };
+  taskEdit = { device, task, cwd, zone: task && ['daily', 'days'].includes(task.when.type) ? task.zone : taskZone() };
   $('task-title').textContent = task ? 'Edit task' : 'New task';
   $('task-save').textContent = task ? 'Save' : 'Add';
   $('task-save').disabled = false;
@@ -200,13 +196,15 @@ async function openTask(device = 'local', task = null) {
 }
 // The projects and models of the device it runs on. The models take Pi a moment; until then there is what it has now.
 async function fillTaskDevice() {
-  const edit = taskEdit, { device, task } = edit;
+  const edit = taskEdit, { device, task, cwd: preferredCwd } = edit;
   $('task-place-note').textContent = taskLists.get(device)?.alwaysOn === false ? 'Runs only while Texture is open.' : '';
   const project = taskField('cwd'), model = taskField('model');
-  const known = task ? [{ cwd: task.cwd, folder: task.folder }] : [];
+  const known = task ? [{ cwd: task.cwd, folder: task.folder }] : preferredCwd ? [{ cwd: preferredCwd, folder: preferredCwd }] : [];
   const showFolders = list => {
-    const all = [...known, ...list.filter(f => f.cwd !== task?.cwd)], path = f => f.folder.replace(/\\/g, '/'), names = uniqueNames(all.map(path));
+    const seen = task?.cwd ?? preferredCwd;
+    const all = [...known, ...list.filter(f => f.cwd !== seen)], path = f => f.folder.replace(/\\/g, '/'), names = uniqueNames(all.map(path));
     project.replaceChildren(...all.map(f => { const option = new Option(names.get(path(f)), f.cwd); option.title = f.folder; return option; }));
+    if (preferredCwd) project.value = preferredCwd;
   };
   const showModels = list => {
     const key = m => m ? JSON.stringify([m.provider, m.id]) : '', chosen = model.value || key(task?.model), starred = starredModels();
@@ -274,5 +272,42 @@ $('task-form').onsubmit = async event => {
 };
 $('scheduled-nav').onclick = () => showView('scheduled');
 $('task-new').onclick = () => openTask();
+if (typeof plugins !== 'undefined') {
+  plugins.registerBuffer({
+    id: 'scheduled',
+    title: 'Scheduled',
+    description: 'Manage scheduled tasks and reminders',
+    keywords: ['schedule', 'cron', 'timer', 'reminders', 'tasks', 'automate'],
+    source: 'texture',
+    placement: 'main',
+    accepts: ['folder'],
+    mount: () => { loadTasks(); },
+    onContext: item => {
+      if (item?.type === 'folder') {
+        loadTasks();
+        openTask(item.device ?? 'local', null, item.path);
+      }
+    },
+    methods: {
+      list: {
+        description: 'List scheduled tasks across devices',
+        call: () => [...taskLists.entries()].map(([device, data]) => ({ device, ...data })),
+      },
+      refresh: {
+        description: 'Reload scheduled tasks',
+        call: () => loadTasks(),
+      },
+    },
+  });
+  plugins.registerAction({
+    id: 'scheduled:for-folder',
+    title: 'Schedule check on folder',
+    description: 'Create a scheduled task targeting a folder',
+    keywords: ['schedule', 'cron', 'timer', 'folder', 'automate'],
+    source: 'texture',
+    accepts: ['folder'],
+    run: item => plugins.openBuffer('scheduled', { context: item }),
+  });
+}
 // Times such as "5m ago" and what is next move on while the list is open.
 setInterval(() => { if (view === 'scheduled' && document.visibilityState === 'visible') renderTasks(); }, 60_000);

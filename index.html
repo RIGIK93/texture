@@ -13,12 +13,15 @@
   <script defer src="node_modules/katex/dist/katex.min.js"></script>
   <script defer src="node_modules/katex/dist/contrib/auto-render.min.js"></script>
   <script defer src="node_modules/lucide/dist/umd/lucide.min.js"></script>
+  <script defer src="icons.js"></script>
   <script defer src="provider-icons.js"></script>
   <script defer src="welcome.js"></script>
   <script defer src="message-queue.js"></script>
   <script defer src="todo-list.js"></script>
   <script defer src="monitors.js"></script>
   <script defer src="branches.js"></script>
+  <script defer src="prompt-picker.js"></script>
+  <script defer src="plugins.js"></script>
   <script defer src="renderer.js"></script>
   <script defer src="connector-picks.js"></script>
   <script defer src="connectors.js"></script>
@@ -27,20 +30,21 @@
   <script defer src="schedule-times.js"></script>
   <script defer src="scheduled.js"></script>
   <script defer src="file-cards.js"></script>
-  <script defer src="browser-pane.js"></script>
+  <script defer src="bookmarks.js"></script>
 </head>
 <body>
   <aside class="sidebar" id="sidebar">
-    <div class="side-top"><span class="side-brand"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" class="mark" width="22" height="22" aria-hidden="true"><defs><clipPath id="logo-fill"><circle cx="128" cy="128" r="91"/></clipPath><radialGradient id="logo-jam" cx="45%" cy="40%" r="65%"><stop offset="0" stop-color="#c8462c"/><stop offset="1" stop-color="#7a1f15"/></radialGradient><linearGradient id="logo-h" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f5c97c"/><stop offset="1" stop-color="#dd9a45"/></linearGradient><linearGradient id="logo-v" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#f5c97c"/><stop offset="1" stop-color="#dd9a45"/></linearGradient></defs><circle cx="128" cy="128" r="93" fill="url(#logo-jam)"/><g clip-path="url(#logo-fill)"><g transform="rotate(45 128 128)" stroke="#9c5a1c" stroke-width="4"><rect x="-20" y="55.0" width="296" height="30" fill="url(#logo-h)"/><rect x="-20" y="113.0" width="296" height="30" fill="url(#logo-h)"/><rect x="-20" y="171.0" width="296" height="30" fill="url(#logo-h)"/><rect x="55.0" y="-20" width="30" height="296" fill="url(#logo-v)"/><rect x="113.0" y="-20" width="30" height="296" fill="url(#logo-v)"/><rect x="171.0" y="-20" width="30" height="296" fill="url(#logo-v)"/><rect x="52.0" y="55.0" width="36" height="30" fill="url(#logo-h)" stroke="none"/><path d="M52.0 55.0h36M52.0 85.0h36" fill="none"/><rect x="168.0" y="55.0" width="36" height="30" fill="url(#logo-h)" stroke="none"/><path d="M168.0 55.0h36M168.0 85.0h36" fill="none"/><rect x="110.0" y="113.0" width="36" height="30" fill="url(#logo-h)" stroke="none"/><path d="M110.0 113.0h36M110.0 143.0h36" fill="none"/><rect x="52.0" y="171.0" width="36" height="30" fill="url(#logo-h)" stroke="none"/><path d="M52.0 171.0h36M52.0 201.0h36" fill="none"/><rect x="168.0" y="171.0" width="36" height="30" fill="url(#logo-h)" stroke="none"/><path d="M168.0 171.0h36M168.0 201.0h36" fill="none"/></g></g><path d="M238.0 128.0L237.9 131.1L237.6 134.2L236.9 137.2L235.9 140.2L234.7 143.1L233.1 145.9L231.4 148.6L229.4 151.1L230.0 154.3L230.5 157.5L230.6 160.7L230.5 163.9L230.1 167.0L229.4 170.0L228.4 172.9L227.1 175.7L225.7 178.5L224.0 181.1L222.1 183.5L220.0 185.8L217.6 187.9L215.0 189.7L212.2 191.4L209.3 192.8L208.5 196.0L207.5 199.1L206.3 202.0L204.8 204.8L203.1 207.4L201.1 209.8L198.9 212.0L196.6 214.0L194.1 215.8L191.5 217.5L188.7 218.9L185.8 220.0L182.7 220.8L179.6 221.3L176.4 221.6L173.1 221.7L171.0 224.2L168.8 226.5L166.4 228.6L163.9 230.5L161.2 232.1L158.4 233.4L155.5 234.5L152.5 235.2L149.4 235.8L146.4 236.2L143.3 236.2L140.2 235.9L137.1 235.4L134.0 234.5L131.0 233.3L128.0 232.0L125.0 233.3L122.0 234.5L118.9 235.4L115.8 235.9L112.7 236.2L109.6 236.2L106.6 235.8L103.5 235.2L100.5 234.5L97.6 233.4L94.8 232.1L92.1 230.5L89.6 228.6L87.2 226.5L85.0 224.2L82.9 221.7L79.6 221.6L76.4 221.3L73.3 220.8L70.2 220.0L67.3 218.9L64.5 217.5L61.9 215.8L59.4 214.0L57.1 212.0L54.9 209.8L52.9 207.4L51.2 204.8L49.7 202.0L48.5 199.1L47.5 196.0L46.7 192.8L43.8 191.4L41.0 189.7L38.4 187.9L36.0 185.8L33.9 183.5L32.0 181.1L30.3 178.5L28.9 175.7L27.6 172.9L26.6 170.0L25.9 167.0L25.5 163.9L25.4 160.7L25.5 157.5L26.0 154.3L26.6 151.1L24.6 148.6L22.9 145.9L21.3 143.1L20.1 140.2L19.1 137.2L18.4 134.2L18.1 131.1L18.0 128.0L18.1 124.9L18.4 121.8L19.1 118.8L20.1 115.8L21.3 112.9L22.9 110.1L24.6 107.4L26.6 104.9L26.0 101.7L25.5 98.5L25.4 95.3L25.5 92.1L25.9 89.0L26.6 86.0L27.6 83.1L28.9 80.3L30.3 77.5L32.0 74.9L33.9 72.5L36.0 70.2L38.4 68.1L41.0 66.3L43.8 64.6L46.7 63.2L47.5 60.0L48.5 56.9L49.7 54.0L51.2 51.2L52.9 48.6L54.9 46.2L57.1 44.0L59.4 42.0L61.9 40.2L64.5 38.5L67.3 37.1L70.2 36.0L73.3 35.2L76.4 34.7L79.6 34.4L82.9 34.3L85.0 31.8L87.2 29.5L89.6 27.4L92.1 25.5L94.8 23.9L97.6 22.6L100.5 21.5L103.5 20.8L106.6 20.2L109.6 19.8L112.7 19.8L115.8 20.1L118.9 20.6L122.0 21.5L125.0 22.7L128.0 24.0L131.0 22.7L134.0 21.5L137.1 20.6L140.2 20.1L143.3 19.8L146.4 19.8L149.4 20.2L152.5 20.8L155.5 21.5L158.4 22.6L161.2 23.9L163.9 25.5L166.4 27.4L168.8 29.5L171.0 31.8L173.1 34.3L176.4 34.4L179.6 34.7L182.7 35.2L185.8 36.0L188.7 37.1L191.5 38.5L194.1 40.2L196.6 42.0L198.9 44.0L201.1 46.2L203.1 48.6L204.8 51.2L206.3 54.0L207.5 56.9L208.5 60.0L209.3 63.2L212.2 64.6L215.0 66.3L217.6 68.1L220.0 70.2L222.1 72.5L224.0 74.9L225.7 77.5L227.1 80.3L228.4 83.1L229.4 86.0L230.1 89.0L230.5 92.1L230.6 95.3L230.5 98.5L230.0 101.7L229.4 104.9L231.4 107.4L233.1 110.1L234.7 112.9L235.9 115.8L236.9 118.8L237.6 121.8L237.9 124.9ZM218 128A90 90 0 1 0 38 128A90 90 0 1 0 218 128Z" fill="#e6a752" fill-rule="evenodd" stroke="#9c5a1c" stroke-width="4" stroke-linejoin="round"/></svg><strong>Texture</strong></span><div class="chat-search" role="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg><input id="chat-search" type="search" placeholder="Search chats" aria-label="Search chats" autocomplete="off" spellcheck="false"></div><button id="disconnect" class="panel-toggle" type="button" title="Disconnect from this server" aria-label="Disconnect from this server" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" x2="9" y1="12" y2="12"/></svg></button><button id="settings-nav" class="panel-toggle" type="button" title="Settings (Ctrl+,)" aria-label="Settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg></button><button id="collapse" class="panel-toggle" type="button" title="Hide sidebar (Ctrl+B)" aria-label="Hide sidebar" aria-controls="sidebar"><svg viewBox="0 0 24 24" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/></svg></button></div>
+    <div class="side-top"><span class="side-brand"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" class="mark" width="22" height="22" aria-hidden="true"><defs><clipPath id="logo-fill"><circle cx="128" cy="128" r="91"/></clipPath><radialGradient id="logo-jam" cx="45%" cy="40%" r="65%"><stop offset="0" stop-color="#c8462c"/><stop offset="1" stop-color="#7a1f15"/></radialGradient><linearGradient id="logo-h" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f5c97c"/><stop offset="1" stop-color="#dd9a45"/></linearGradient><linearGradient id="logo-v" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#f5c97c"/><stop offset="1" stop-color="#dd9a45"/></linearGradient></defs><circle cx="128" cy="128" r="93" fill="url(#logo-jam)"/><g clip-path="url(#logo-fill)"><g transform="rotate(45 128 128)" stroke="#9c5a1c" stroke-width="4"><rect x="-20" y="55.0" width="296" height="30" fill="url(#logo-h)"/><rect x="-20" y="113.0" width="296" height="30" fill="url(#logo-h)"/><rect x="-20" y="171.0" width="296" height="30" fill="url(#logo-h)"/><rect x="55.0" y="-20" width="30" height="296" fill="url(#logo-v)"/><rect x="113.0" y="-20" width="30" height="296" fill="url(#logo-v)"/><rect x="171.0" y="-20" width="30" height="296" fill="url(#logo-v)"/><rect x="52.0" y="55.0" width="36" height="30" fill="url(#logo-h)" stroke="none"/><path d="M52.0 55.0h36M52.0 85.0h36" fill="none"/><rect x="168.0" y="55.0" width="36" height="30" fill="url(#logo-h)" stroke="none"/><path d="M168.0 55.0h36M168.0 85.0h36" fill="none"/><rect x="110.0" y="113.0" width="36" height="30" fill="url(#logo-h)" stroke="none"/><path d="M110.0 113.0h36M110.0 143.0h36" fill="none"/><rect x="52.0" y="171.0" width="36" height="30" fill="url(#logo-h)" stroke="none"/><path d="M52.0 171.0h36M52.0 201.0h36" fill="none"/><rect x="168.0" y="171.0" width="36" height="30" fill="url(#logo-h)" stroke="none"/><path d="M168.0 171.0h36M168.0 201.0h36" fill="none"/></g></g><path d="M238.0 128.0L237.9 131.1L237.6 134.2L236.9 137.2L235.9 140.2L234.7 143.1L233.1 145.9L231.4 148.6L229.4 151.1L230.0 154.3L230.5 157.5L230.6 160.7L230.5 163.9L230.1 167.0L229.4 170.0L228.4 172.9L227.1 175.7L225.7 178.5L224.0 181.1L222.1 183.5L220.0 185.8L217.6 187.9L215.0 189.7L212.2 191.4L209.3 192.8L208.5 196.0L207.5 199.1L206.3 202.0L204.8 204.8L203.1 207.4L201.1 209.8L198.9 212.0L196.6 214.0L194.1 215.8L191.5 217.5L188.7 218.9L185.8 220.0L182.7 220.8L179.6 221.3L176.4 221.6L173.1 221.7L171.0 224.2L168.8 226.5L166.4 228.6L163.9 230.5L161.2 232.1L158.4 233.4L155.5 234.5L152.5 235.2L149.4 235.8L146.4 236.2L143.3 236.2L140.2 235.9L137.1 235.4L134.0 234.5L131.0 233.3L128.0 232.0L125.0 233.3L122.0 234.5L118.9 235.4L115.8 235.9L112.7 236.2L109.6 236.2L106.6 235.8L103.5 235.2L100.5 234.5L97.6 233.4L94.8 232.1L92.1 230.5L89.6 228.6L87.2 226.5L85.0 224.2L82.9 221.7L79.6 221.6L76.4 221.3L73.3 220.8L70.2 220.0L67.3 218.9L64.5 217.5L61.9 215.8L59.4 214.0L57.1 212.0L54.9 209.8L52.9 207.4L51.2 204.8L49.7 202.0L48.5 199.1L47.5 196.0L46.7 192.8L43.8 191.4L41.0 189.7L38.4 187.9L36.0 185.8L33.9 183.5L32.0 181.1L30.3 178.5L28.9 175.7L27.6 172.9L26.6 170.0L25.9 167.0L25.5 163.9L25.4 160.7L25.5 157.5L26.0 154.3L26.6 151.1L24.6 148.6L22.9 145.9L21.3 143.1L20.1 140.2L19.1 137.2L18.4 134.2L18.1 131.1L18.0 128.0L18.1 124.9L18.4 121.8L19.1 118.8L20.1 115.8L21.3 112.9L22.9 110.1L24.6 107.4L26.6 104.9L26.0 101.7L25.5 98.5L25.4 95.3L25.5 92.1L25.9 89.0L26.6 86.0L27.6 83.1L28.9 80.3L30.3 77.5L32.0 74.9L33.9 72.5L36.0 70.2L38.4 68.1L41.0 66.3L43.8 64.6L46.7 63.2L47.5 60.0L48.5 56.9L49.7 54.0L51.2 51.2L52.9 48.6L54.9 46.2L57.1 44.0L59.4 42.0L61.9 40.2L64.5 38.5L67.3 37.1L70.2 36.0L73.3 35.2L76.4 34.7L79.6 34.4L82.9 34.3L85.0 31.8L87.2 29.5L89.6 27.4L92.1 25.5L94.8 23.9L97.6 22.6L100.5 21.5L103.5 20.8L106.6 20.2L109.6 19.8L112.7 19.8L115.8 20.1L118.9 20.6L122.0 21.5L125.0 22.7L128.0 24.0L131.0 22.7L134.0 21.5L137.1 20.6L140.2 20.1L143.3 19.8L146.4 19.8L149.4 20.2L152.5 20.8L155.5 21.5L158.4 22.6L161.2 23.9L163.9 25.5L166.4 27.4L168.8 29.5L171.0 31.8L173.1 34.3L176.4 34.4L179.6 34.7L182.7 35.2L185.8 36.0L188.7 37.1L191.5 38.5L194.1 40.2L196.6 42.0L198.9 44.0L201.1 46.2L203.1 48.6L204.8 51.2L206.3 54.0L207.5 56.9L208.5 60.0L209.3 63.2L212.2 64.6L215.0 66.3L217.6 68.1L220.0 70.2L222.1 72.5L224.0 74.9L225.7 77.5L227.1 80.3L228.4 83.1L229.4 86.0L230.1 89.0L230.5 92.1L230.6 95.3L230.5 98.5L230.0 101.7L229.4 104.9L231.4 107.4L233.1 110.1L234.7 112.9L235.9 115.8L236.9 118.8L237.6 121.8L237.9 124.9ZM218 128A90 90 0 1 0 38 128A90 90 0 1 0 218 128Z" fill="#e6a752" fill-rule="evenodd" stroke="#9c5a1c" stroke-width="4" stroke-linejoin="round"/></svg><strong>Texture</strong></span><div class="chat-search" role="search"><i data-lucide="search" aria-hidden="true"></i><input id="chat-search" type="search" placeholder="Search chats" aria-label="Search chats" autocomplete="off" spellcheck="false"></div><button id="disconnect" class="panel-toggle" type="button" title="Disconnect from this server" aria-label="Disconnect from this server" hidden><i data-lucide="log-out" aria-hidden="true"></i></button><button id="settings-nav" class="panel-toggle" type="button" title="Settings (Ctrl+,)" aria-label="Settings"><i data-lucide="settings" aria-hidden="true"></i></button><button id="collapse" class="panel-toggle" type="button" title="Hide sidebar (Ctrl+B)" aria-label="Hide sidebar" aria-controls="sidebar"><i data-lucide="panel-left" aria-hidden="true"></i></button></div>
     <div class="side-group">
       <nav class="side-nav">
-        <button id="new" class="nav-item" disabled><span class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.375 2.625a1 1 0 0 1 3 3l-9.013 9.014a2 2 0 0 1-.853.505l-2.873.84a.5.5 0 0 1-.62-.62l.84-2.873a2 2 0 0 1 .506-.852z"/></svg></span>New chat</button>
-        <button id="folder" class="nav-item"><span class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 14 1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2"/></svg></span>Open folder</button>
-        <button id="packages-nav" class="nav-item"><span class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 21.73a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73z"/><path d="M12 22V12"/><polyline points="3.29 7 12 12 20.71 7"/><path d="m7.5 4.27 9 5.15"/></svg></span>Packages</button>
-        <button id="scheduled-nav" class="nav-item"><span class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg></span>Scheduled<span id="scheduled-mark" class="nav-mark" role="img" hidden></span></button>
-        <button id="usage-nav" class="nav-item"><span class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8"/><path d="M12 18V6"/></svg></span>Usage</button>
+        <button id="new" class="nav-item" disabled><span class="icon"><i data-lucide="square-pen" aria-hidden="true"></i></span>New chat</button>
+        <button id="folder" class="nav-item"><span class="icon"><i data-lucide="folder-open" aria-hidden="true"></i></span>Open folder</button>
+        <button id="packages-nav" class="nav-item"><span class="icon"><i data-lucide="package" aria-hidden="true"></i></span>Packages</button>
+        <button id="scheduled-nav" class="nav-item"><span class="icon"><i data-lucide="clock" aria-hidden="true"></i></span>Scheduled<span id="scheduled-mark" class="nav-mark" role="img" hidden></span></button>
+        <button id="usage-nav" class="nav-item"><span class="icon"><i data-lucide="circle-dollar-sign" aria-hidden="true"></i></span>Usage</button>
       </nav>
-      <div class="folder-head" hidden><button type="button" class="folder-toggle" id="cwd-toggle" aria-expanded="true"><i class="folder-chevron" data-lucide="chevron-down" aria-hidden="true"></i><span id="cwd"></span></button><button type="button" class="folder-new" id="cwd-new" title="New chat in this folder" aria-label="New chat in this folder"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg></button></div>
+      <div id="sidebar-plugins" class="sidebar-plugins"></div>
+      <div class="folder-head" hidden><button type="button" class="folder-toggle" id="cwd-toggle" aria-expanded="true"><i class="folder-chevron" data-lucide="chevron-down" aria-hidden="true"></i><span id="cwd"></span></button><button type="button" class="folder-new" id="cwd-new" title="New chat in this folder" aria-label="New chat in this folder"><i data-lucide="plus" aria-hidden="true"></i></button></div>
       <ul id="history" class="history" aria-label="Chat history"></ul>
     </div>
   </aside>
@@ -48,8 +52,8 @@
   <div id="side-resize" class="side-resize" role="separator" aria-orientation="vertical" aria-label="Sidebar width" aria-controls="sidebar" tabindex="0" title="Drag to resize · double-click to reset"></div>
   <div class="main">
     <header class="bar">
-      <button id="expand" class="panel-toggle" type="button" title="Show sidebar (Ctrl+B)" aria-label="Show sidebar" aria-controls="sidebar" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/></svg></button>
-      <button id="rename" class="title-button" type="button" title="Rename chat" disabled><span id="chat-title" class="title">Texture</span><svg class="edit-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/></svg></button>
+      <button id="expand" class="panel-toggle" type="button" title="Show sidebar (Ctrl+B)" aria-label="Show sidebar" aria-controls="sidebar" hidden><i data-lucide="panel-left" aria-hidden="true"></i></button>
+      <button id="rename" class="title-button" type="button" title="Rename chat" disabled><span id="chat-title" class="title">Texture</span><i class="edit-icon" data-lucide="pencil" aria-hidden="true"></i></button>
       <input id="title-input" class="title-input" maxlength="200" aria-label="Chat name" hidden>
       <nav id="fork-banner" class="fork-banner" aria-label="Fork" hidden></nav>
       <!-- The Usage tab's period and Refresh live in the top bar while it is open. -->
@@ -57,28 +61,27 @@
         <div id="usage-ranges" class="usage-ranges" role="group" aria-label="Period">
           <button type="button" data-range="today">Today</button><button type="button" data-range="7d"><span class="usage-long">7 days</span><span class="usage-short">7d</span></button><button type="button" data-range="30d"><span class="usage-long">30 days</span><span class="usage-short">30d</span></button><button type="button" data-range="all"><span class="usage-long">All time</span><span class="usage-short">All</span></button>
         </div>
-        <button id="usage-refresh" class="usage-refresh" type="button" aria-label="Refresh" title="Refresh"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg></button>
+        <button id="usage-refresh" class="usage-refresh" type="button" aria-label="Refresh" title="Refresh"><i data-lucide="rotate-cw" aria-hidden="true"></i></button>
       </div>
       <div class="device-wrap">
         <button id="device" class="device-button" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="device-menu" hidden><span id="device-icon" class="device-icon"></span><span id="device-name" class="device-name"></span><span id="device-dot" class="device-dot"></span><i class="device-chevron" data-lucide="chevron-down" aria-hidden="true"></i></button>
         <div id="device-menu" class="device-menu" role="menu" aria-label="Where this chat runs" hidden></div>
       </div>
-      <button id="branches-toggle" class="panel-toggle branches-toggle" type="button" title="Branches (/tree)" aria-label="Branches" aria-pressed="false" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12h-8"/><path d="M21 6H8"/><path d="M21 18h-8"/><path d="M3 6v4c0 1.1.9 2 2 2h3"/><path d="M3 10v6c0 1.1.9 2 2 2h3"/></svg></button>
-      <button id="browser-toggle" class="panel-toggle browser-toggle" type="button" title="Browser" aria-label="Browser" aria-controls="browser-pane" aria-pressed="false" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/></svg></button>
-      <button id="find-toggle" class="panel-toggle find-toggle" type="button" title="Search this chat (Ctrl+F)" aria-label="Search this chat" aria-controls="find-bar"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg></button>
+      <button id="branches-toggle" class="panel-toggle branches-toggle" type="button" title="Branches (/tree)" aria-label="Branches" aria-pressed="false" hidden><i data-lucide="list-tree" aria-hidden="true"></i></button>
+      <button id="find-toggle" class="panel-toggle find-toggle" type="button" title="Search this chat (Ctrl+F)" aria-label="Search this chat" aria-controls="find-bar"><i data-lucide="search" aria-hidden="true"></i></button>
       <div id="find-bar" class="find-bar" role="search" hidden>
-        <svg class="find-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+        <i class="find-icon" data-lucide="search" aria-hidden="true"></i>
         <input id="find-input" type="search" placeholder="Search this chat" aria-label="Search this chat" enterkeyhint="search" autocomplete="off" spellcheck="false">
         <span id="find-count" class="find-count" aria-live="polite"></span>
         <button id="find-prev" class="panel-toggle" type="button" title="Previous (Shift+Enter)" aria-label="Previous match"><i data-lucide="chevron-up" aria-hidden="true"></i></button>
         <button id="find-next" class="panel-toggle" type="button" title="Next (Enter)" aria-label="Next match"><i data-lucide="chevron-down" aria-hidden="true"></i></button>
-        <button id="find-close" class="panel-toggle" type="button" title="Close (Esc)" aria-label="Close search"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
+        <button id="find-close" class="panel-toggle" type="button" title="Close (Esc)" aria-label="Close search"><i data-lucide="x" aria-hidden="true"></i></button>
       </div>
-      <button id="app-menu" class="panel-toggle app-menu" type="button" title="Menu" aria-label="Menu" aria-haspopup="menu" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><line x1="4" x2="20" y1="12" y2="12"/><line x1="4" x2="20" y1="6" y2="6"/><line x1="4" x2="20" y1="18" y2="18"/></svg></button>
+      <button id="app-menu" class="panel-toggle app-menu" type="button" title="Menu" aria-label="Menu" aria-haspopup="menu" hidden><i data-lucide="menu" aria-hidden="true"></i></button>
       <div id="window-controls" class="window-controls" hidden>
-        <button id="window-minimize" type="button" title="Minimize" aria-label="Minimize"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg></button>
-        <button id="window-maximize" type="button" title="Maximize" aria-label="Maximize"><svg viewBox="0 0 24 24" aria-hidden="true"><rect width="14" height="14" x="5" y="5" rx="2"/></svg></button>
-        <button id="window-close" class="close" type="button" title="Close" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
+        <button id="window-minimize" type="button" title="Minimize" aria-label="Minimize"><i data-lucide="minus" aria-hidden="true"></i></button>
+        <button id="window-maximize" type="button" title="Maximize" aria-label="Maximize"><i data-lucide="square" aria-hidden="true"></i></button>
+        <button id="window-close" class="close" type="button" title="Close" aria-label="Close"><i data-lucide="x" aria-hidden="true"></i></button>
       </div>
     </header>
     <main id="packages" hidden>
@@ -87,7 +90,7 @@
         <section id="packages-home" class="packages-home">
           <div class="pkg-toolbar">
             <form id="installed-search" class="pkg-search" role="search">
-              <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+              <i data-lucide="search" aria-hidden="true"></i>
               <input id="installed-filter" type="search" placeholder="Search installed · Enter searches the catalog too" aria-label="Search installed packages, and the catalog on Enter" autocomplete="off" spellcheck="false">
             </form>
             <button id="update-all" class="pkg-button" type="button" hidden>Update all</button>
@@ -100,7 +103,7 @@
           <div id="installed-list" class="pkg-list"></div>
         </section>
         <article id="package-page" class="package-page" hidden>
-          <button id="package-back" class="pkg-back" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>Packages</button>
+          <button id="package-back" class="pkg-back" type="button"><i data-lucide="chevron-left" aria-hidden="true"></i>Packages</button>
           <header class="package-page-head">
             <div class="package-page-title"><h2 id="package-name"></h2><p id="package-meta" class="pkg-meta"></p></div>
             <div id="package-actions" class="package-actions"></div>
@@ -115,10 +118,10 @@
         <div id="catalog-browse" class="catalog-browse">
           <header class="catalog-dialog-head">
             <form id="catalog-search" class="pkg-search" role="search">
-              <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+              <i data-lucide="search" aria-hidden="true"></i>
               <input id="catalog-query" type="search" placeholder="Search Pi packages on npm" aria-label="Search the Pi package catalog" autocomplete="off" spellcheck="false">
             </form>
-            <button id="catalog-close" class="pkg-icon" type="button" title="Close (Esc)" aria-label="Close the catalog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
+            <button id="catalog-close" class="pkg-icon" type="button" title="Close (Esc)" aria-label="Close the catalog"><i data-lucide="x" aria-hidden="true"></i></button>
           </header>
           <div class="catalog-dialog-bar">
             <div id="catalog-kinds" class="catalog-kinds" role="group" aria-label="Show">
@@ -142,16 +145,17 @@
       <nav class="settings-tabs" aria-label="Settings sections">
         <h2 id="settings-title" class="settings-title">Settings</h2>
         <div class="settings-tablist" role="tablist" aria-orientation="vertical">
-          <button id="settings-tab-themes" class="settings-tab" type="button" role="tab" aria-controls="settings-themes" aria-selected="true"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/></svg>Themes</button>
-          <button id="settings-tab-chats" class="settings-tab" type="button" role="tab" aria-controls="settings-chats" aria-selected="false" tabindex="-1"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>Chats</button>
-          <button id="settings-tab-shortcuts" class="settings-tab" type="button" role="tab" aria-controls="settings-shortcuts" aria-selected="false" tabindex="-1"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 8h.01"/><path d="M12 12h.01"/><path d="M14 8h.01"/><path d="M16 12h.01"/><path d="M18 8h.01"/><path d="M6 8h.01"/><path d="M7 16h10"/><path d="M8 12h.01"/><rect width="20" height="16" x="2" y="4" rx="2"/></svg>Shortcuts</button>
-          <button id="settings-tab-signins" class="settings-tab" type="button" role="tab" aria-controls="settings-signins" aria-selected="false" tabindex="-1"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="15" r="4"/><path d="M10.85 12.15 19 4M18 5l2 2M15 8l2 2"/></svg>Sign-ins</button>
+          <button id="settings-tab-themes" class="settings-tab" type="button" role="tab" aria-controls="settings-themes" aria-selected="true"><i data-lucide="palette" aria-hidden="true"></i>Themes</button>
+          <button id="settings-tab-chats" class="settings-tab" type="button" role="tab" aria-controls="settings-chats" aria-selected="false" tabindex="-1"><i data-lucide="message-square" aria-hidden="true"></i>Chats</button>
+          <button id="settings-tab-shortcuts" class="settings-tab" type="button" role="tab" aria-controls="settings-shortcuts" aria-selected="false" tabindex="-1"><i data-lucide="keyboard" aria-hidden="true"></i>Shortcuts</button>
+          <button id="settings-tab-signins" class="settings-tab" type="button" role="tab" aria-controls="settings-signins" aria-selected="false" tabindex="-1"><i data-lucide="key-round" aria-hidden="true"></i>Sign-ins</button>
+          <button id="settings-tab-plugins" class="settings-tab" type="button" role="tab" aria-controls="settings-plugins" aria-selected="false" tabindex="-1"><i data-lucide="puzzle" aria-hidden="true"></i>Plugins</button>
         </div>
       </nav>
       <div class="settings-main">
         <header class="settings-head">
           <h3 id="settings-section-title">Themes</h3>
-          <button id="settings-close" class="pkg-icon" type="button" title="Close (Esc)" aria-label="Close settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
+          <button id="settings-close" class="pkg-icon" type="button" title="Close (Esc)" aria-label="Close settings"><i data-lucide="x" aria-hidden="true"></i></button>
         </header>
         <section id="settings-themes" class="settings-panel" role="tabpanel" aria-labelledby="settings-tab-themes">
           <p class="muted">Texture's colours on this device.</p>
@@ -175,6 +179,19 @@
             <button id="shortcuts-reset" class="pkg-button" type="button">Reset all</button>
           </div>
         </section>
+        <section id="settings-plugins" class="settings-panel" role="tabpanel" aria-labelledby="settings-tab-plugins" hidden>
+          <p id="plugins-intro" class="muted">Install external plugins from a GitHub link or local folder.</p>
+          <form id="plugins-install-form" class="plugins-install">
+            <button id="plugins-browse-btn" class="pkg-button" type="button" hidden>Choose folder…</button>
+            <input id="plugins-install-path" type="text" placeholder="https://github.com/user/repo or /tree/main/plugins/name" aria-label="GitHub URL or plugin folder path" autocomplete="off" spellcheck="false">
+            <button id="plugins-install-btn" class="pkg-button primary" type="submit">Install</button>
+          </form>
+          <div id="plugins-list" class="plugins-list"></div>
+          <div class="shortcut-foot">
+            <p id="plugins-note" class="shortcut-note" role="status"></p>
+            <button id="plugins-reload" class="pkg-button" type="button">Reload</button>
+          </div>
+        </section>
       </div>
     </dialog>
     <main id="usage" class="view" hidden>
@@ -187,8 +204,8 @@
             <div class="usage-total">
               <strong id="usage-total"></strong>
               <span id="usage-delta" class="usage-delta"></span>
-              <button id="usage-unpriced" class="usage-unpriced usage-warning" type="button" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" x2="12" y1="8" y2="12"/><line x1="12" x2="12.01" y1="16" y2="16"/></svg></button>
-              <button id="usage-unreachable" class="usage-unreachable usage-warning" type="button" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg></button>
+              <button id="usage-unpriced" class="usage-unpriced usage-warning" type="button" hidden><i data-lucide="info" aria-hidden="true"></i></button>
+              <button id="usage-unreachable" class="usage-unreachable usage-warning" type="button" hidden><i data-lucide="triangle-alert" aria-hidden="true"></i></button>
             </div>
             <div id="usage-legend" class="usage-legend"></div>
           </div>
@@ -219,27 +236,30 @@
       </div>
     </main>
     <footer class="column">
-      <button id="to-bottom" class="to-bottom" type="button" title="Jump to the latest message" aria-label="Jump to the latest message" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14"/><path d="m19 12-7 7-7-7"/></svg></button>
+      <button id="to-bottom" class="to-bottom" type="button" title="Jump to the latest message" aria-label="Jump to the latest message" hidden><i data-lucide="arrow-down" aria-hidden="true"></i></button>
       <div id="owner-bar" class="owner-bar" role="status" hidden><span id="owner-text"></span><button id="owner-move" type="button">Move here</button><button id="owner-take" type="button" hidden>Take over</button></div>
       <ul id="queue" class="queue" aria-label="Queued messages" hidden></ul>
       <form id="composer">
         <label class="sr-only" for="prompt">Message to Pi</label>
-        <ul id="command-menu" role="listbox" aria-label="Commands" hidden></ul>
+        <div class="cmd-picker">
+          <div id="command-picker-bar" class="command-picker-bar" aria-hidden="true" hidden></div>
+          <ul id="command-menu" role="listbox" aria-label="Commands" hidden></ul>
+        </div>
         <div id="attachments" aria-label="Attached images" hidden></div>
-        <div id="reply-preview" class="reply-preview" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="9 17 4 12 9 7"/><path d="M20 18v-2a4 4 0 0 0-4-4H4"/></svg><div id="reply-text" class="reply-text"></div><button id="reply-drop" type="button" title="Don’t reply to this (Esc)" aria-label="Don’t reply to this">×</button></div>
-        <div id="branch-strip" class="branch-strip" role="status" hidden><span class="strip-mark"></span><span class="strip-files"></span><button type="button" class="strip-summary" aria-pressed="false" title="Pi sums up what you leave behind and takes it along"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 6H3"/><path d="M15 12H3"/><path d="M17 18H3"/></svg>Summary</button><button type="button" class="strip-leave"></button></div>
-        <button id="attach" type="button" class="plus" aria-label="Attach files" title="Attach files"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg></button>
+        <div id="reply-preview" class="reply-preview" hidden><i data-lucide="reply" aria-hidden="true"></i><div id="reply-text" class="reply-text"></div><button id="reply-drop" type="button" title="Don’t reply to this (Esc)" aria-label="Don’t reply to this">×</button></div>
+        <div id="branch-strip" class="branch-strip" role="status" hidden><span class="strip-mark"></span><span class="strip-files"></span><button type="button" class="strip-summary" aria-pressed="false" title="Pi sums up what you leave behind and takes it along"><i data-lucide="align-left" aria-hidden="true"></i>Summary</button><button type="button" class="strip-leave"></button></div>
+        <button id="attach" type="button" class="plus" aria-label="Attach files" title="Attach files"><i data-lucide="plus" aria-hidden="true"></i></button>
         <textarea id="prompt" rows="1" placeholder="Ask Pi… or type / for commands" aria-controls="command-menu" aria-autocomplete="list"></textarea>
-        <button id="stop" type="button" aria-label="Stop" title="Stop" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect width="12" height="12" x="6" y="6" rx="2"/></svg></button>
-        <button id="send" type="submit" disabled aria-label="Send" title="Send"><svg class="send-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 7-7 7 7"/><path d="M12 19V5"/></svg></button>
+        <button id="stop" type="button" aria-label="Stop" title="Stop" hidden><i data-lucide="square" aria-hidden="true"></i></button>
+        <button id="send" type="submit" disabled aria-label="Send" title="Send"><i class="send-icon" data-lucide="arrow-up" aria-hidden="true"></i></button>
       </form>
       <div class="footer-line"><span id="model"><button id="model-name" class="footer-pick" type="button" title="Change model" hidden></button><span id="model-sep" hidden> · </span><button id="thinking-level" class="footer-pick" type="button" title="Change thinking level" hidden></button></span>
       <div id="session-card" class="session-card" role="tooltip" hidden></div>
       <div id="picker" class="picker" role="dialog" aria-label="Choose" hidden><input id="picker-filter" type="search" placeholder="Filter" aria-label="Filter"><ul id="picker-list" role="listbox"></ul></div><span id="status" role="status" tabindex="0" data-state="connecting">Connecting…</span></div>
     </footer>
   </div>
-  <button id="quote" type="button" title="Reply to this (Ctrl+Shift+Q)" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="9 17 4 12 9 7"/><path d="M20 18v-2a4 4 0 0 0-4-4H4"/></svg>Reply</button>
-  <dialog id="image-viewer" class="image-viewer" aria-label="Image"><img alt="Attached image, full size" draggable="false"><button type="button" class="image-close" aria-label="Close" title="Close (Esc)"><svg viewBox="0 0 24 24"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></dialog>
+  <button id="quote" type="button" title="Reply to this (Ctrl+Shift+Q)" hidden><i data-lucide="reply" aria-hidden="true"></i>Reply</button>
+  <dialog id="image-viewer" class="image-viewer" aria-label="Image"><img alt="Attached image, full size" draggable="false"><button type="button" class="image-close" aria-label="Close" title="Close (Esc)"><i data-lucide="x" aria-hidden="true"></i></button></dialog>
   <dialog id="device-dialog">
     <form id="device-form" class="device-form">
       <h2 id="device-dialog-title">Add device</h2>
@@ -249,11 +269,11 @@
       <label class="server-only">Access key<input id="device-key" type="password" autocomplete="off"></label>
       <section id="pi-setup" class="pi-setup" hidden>
         <div class="pi-setup-head">
-          <span class="pi-setup-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 21.73a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73z"/><path d="M12 22V12"/><polyline points="3.29 7 12 12 20.71 7"/><path d="m7.5 4.27 9 5.15"/></svg></span>
+          <span class="pi-setup-icon"><i data-lucide="package" aria-hidden="true"></i></span>
           <div class="pi-setup-text"><h3>Pi setup</h3><p>Packages, skills, prompts and settings</p></div>
           <div class="pi-setup-buttons">
-            <button type="button" id="pi-setup-copy" class="pi-setup-button"><svg class="pi-setup-glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" x2="12" y1="3" y2="15"/></svg><span class="pi-setup-spinner" aria-hidden="true"></span><span id="pi-setup-label">Send</span></button>
-            <button type="button" id="pi-setup-pull" class="pi-setup-button"><svg class="pi-setup-glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg><span class="pi-setup-spinner" aria-hidden="true"></span><span id="pi-setup-pull-label">Get</span></button>
+            <button type="button" id="pi-setup-copy" class="pi-setup-button"><i class="pi-setup-glyph" data-lucide="upload" aria-hidden="true"></i><span class="pi-setup-spinner" aria-hidden="true"></span><span id="pi-setup-label">Send</span></button>
+            <button type="button" id="pi-setup-pull" class="pi-setup-button"><i class="pi-setup-glyph" data-lucide="download" aria-hidden="true"></i><span class="pi-setup-spinner" aria-hidden="true"></span><span id="pi-setup-pull-label">Get</span></button>
           </div>
         </div>
         <label class="pi-setup-switch"><span>Include sign-ins and API keys</span><input id="pi-setup-auth" type="checkbox" role="switch"></label>
@@ -266,10 +286,10 @@
   <!-- /login and /logout: sign in to a model provider with Pi's own flows (browser, device code or API key). -->
   <dialog id="login-dialog" class="login-dialog" aria-labelledby="login-title">
     <div class="login-head">
-      <button type="button" id="login-back" class="login-icon" title="Back" aria-label="Back" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button>
+      <button type="button" id="login-back" class="login-icon" title="Back" aria-label="Back" hidden><i data-lucide="chevron-left" aria-hidden="true"></i></button>
       <h2 id="login-title">Sign in to a provider</h2>
       <span id="login-device" class="login-device"></span>
-      <button type="button" id="login-close" class="login-icon" title="Close (Esc)" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17"/></svg></button>
+      <button type="button" id="login-close" class="login-icon" title="Close (Esc)" aria-label="Close"><i data-lucide="x" aria-hidden="true"></i></button>
     </div>
     <section id="login-pick" class="login-pick">
       <input id="login-filter" type="search" placeholder="Search providers" aria-label="Search providers" autocomplete="off" spellcheck="false">

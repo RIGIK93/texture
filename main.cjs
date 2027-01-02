@@ -72,6 +72,10 @@ handle('folder', async () => {
   const { filePaths, canceled } = await dialog.showOpenDialog(win, { properties: ['openDirectory'] });
   if (!canceled && filePaths[0] && win && !win.isDestroyed()) setWorkspace(filePaths[0]);
 });
+handle('pickPluginFolder', async () => {
+  const { filePaths, canceled } = await dialog.showOpenDialog(win, { title: 'Choose plugin folder', properties: ['openDirectory'] });
+  return canceled || !filePaths[0] ? null : filePaths[0];
+});
 // Links in the chat. Web links open in the browser; file paths open in their default app, except files that could
 // run as programs, which are shown in their folder instead. In the smoke test nothing is opened, only reported.
 const runnable = new RegExp('\\.(?:exe|com|bat|cmd|msi|scr|ps1|vbs|jse|wsf|sh|bash|zsh|fish|command|tool|app|desktop|appimage|run|bin|jar|lnk|url|reg|deb|rpm|pkg|dmg|iso'

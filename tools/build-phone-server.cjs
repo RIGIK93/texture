@@ -26,7 +26,7 @@ if (!widgets || !maps) throw Error('backend.cjs changed: could not find widgetFi
 const fromBackend = [...widgets.matchAll(/:\s*'([^']+)'/g), ...maps.matchAll(/'([^']+)'/g)].map(m => 'node_modules/' + m[1]);
 const pdfjs = 'node_modules/pdfjs-dist/'; // PDF previews (libraries in files.cjs), with the licenses
 const viewers = [...require('../files.cjs').libraries.pdfjs, ...['LICENSE', 'wasm/LICENSE_JBIG2', 'wasm/LICENSE_PDFJS_JBIG2', 'wasm/LICENSE_OPENJPEG', 'wasm/LICENSE_PDFJS_OPENJPEG', 'standard_fonts/LICENSE_FOXIT'].map(p => pdfjs + p)];
-const outer = ['node_modules/ws', ...served, ...fromBackend, ...viewers];
+const outer = [...new Set(['node_modules/ws', ...served, ...fromBackend, ...viewers])];
 
 mkdirSync(join(out, '..'), { recursive: true });
 execFileSync('tar', ['-czf', out, '--owner=0', '--group=0', '--sort=name', '--mtime=2026-01-01', ...files, ...outer], { cwd: root });

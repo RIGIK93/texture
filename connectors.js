@@ -57,7 +57,7 @@ function connectorError(text = '') {
 // What it asks for: a sign-in, or a key where it takes none.
 const connectorAsk = (server, className) => connectorStates[server.name]?.state === 'needs-key'
   ? button('Enter key', className, () => openConnectorKey(server)) : button('Sign in', className, () => signInConnector(server));
-pkgIcons.edit = '<path d="M21.2 6.8a2.8 2.8 0 0 0-4-4L3.8 16.2 2 22l5.8-1.8z"/>';
+pkgIcons.edit = textureIconHTML('pencil');
 function connectorCard(group) {
   const { connector: server, key } = group, [dot, words] = connectorState(server), found = connectorStates[server.name];
   const { resource } = group.resources[0];
@@ -441,8 +441,8 @@ function connectorAddButton(item, added) {
   return loginEl('span', { className: 'install-split' }, main, more);
 }
 Object.assign(catalogIcons, {
-  web: '<circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/>',
-  program: '<polyline points="4 17 10 11 4 5"/><line x1="12" x2="20" y1="19" y2="19"/>',
+  web: textureIconHTML('globe'),
+  program: textureIconHTML('terminal'),
 });
 const connectorHost = item => new URL(item.url.replace(/[{}]/g, '')).hostname;
 // A connector's page, in the package page's frame: what it is, where it runs, what it can do and its README.

@@ -12,6 +12,7 @@ const { createBranches } = require('./branches.cjs');
 const { createScheduler, runInChat, reminderText } = require('./schedule.cjs');
 const { scheduleQuestion, runScheduleTool } = require('./schedule-tool.cjs');
 const { createFiles } = require('./files.cjs');
+const { createPluginStore } = require('./plugins-store.cjs');
 const { validZone } = require('./schedule-times.js');
 
 const chatIdPattern = /^[0-9a-f-]{36}$/;
@@ -34,7 +35,7 @@ const imageNote = /\n*\[Image: original \d+x\d+, displayed at \d+x\d+\. Multiply
 const sessionText = content => (typeof content === 'string' ? content
   : (content ?? []).filter(block => block.type === 'text').map(block => block.text).join(' ')).replace(imageNote, '');
 // Texture's own Pi extensions, each switchable in Packages. key: its setting (on unless false).
-const ownExtensions = [['widgets', 'visualize.mjs', 'Widgets · show_widget'], ['scheduling', 'schedule.mjs', 'Scheduling · schedule_task'], ['browser', 'browser.mjs', 'Browser · browser'], ['monitor', 'monitor.mjs', 'Monitor · monitor']]
+const ownExtensions = [['widgets', 'visualize.mjs', 'Widgets · show_widget'], ['scheduling', 'schedule.mjs', 'Scheduling · schedule_task'], ['browser', 'browser.mjs', 'Browser · browser'], ['monitor', 'monitor.mjs', 'Monitor · monitor'], ['buffers', 'buffers.mjs', 'Buffers · call_buffer']]
   .map(([key, file, name]) => ({ key, name, path: join(__dirname, 'pi', file).replace('app.asar' + sep, 'app.asar.unpacked' + sep) }));
 const agentDir = () => process.env.PI_CODING_AGENT_DIR || join(homedir(), '.pi', 'agent');
 
@@ -185,6 +186,10 @@ function createBackend({ smoke = false, dataDir, piEnv = () => process.env, keep
         if (record.type === 'extension_ui_request' && record.method === 'input' && record.title === scheduleQuestion) { answerSchedule(entry, record); continue; }
         if (browser && record.type === 'extension_ui_request' && record.method === 'input' && record.title === 'texture:browser') { answerBrowser(entry, record); continue; }
         if (record.type === 'extension_ui_request' && record.method === 'input' && record.title === 'texture:monitor') { answerMonitor(entry, record); continue; }
+        if (record.type === 'extension_ui_request' && record.method === 'input' && record.title === 'texture:call_buffer' && entry.unattended) {
+          send(entry.chatId, { type: 'extension_ui_response', id: record.id, value: JSON.stringify({ error: 'A scheduled run cannot call UI buffers.' }) }).catch(() => {});
+          continue;
+        }
         if (answeredHere(entry, record) || branches.took(entry, record)) continue;
         if (record.type === 'response' && ['switch_session', 'new_session', 'fork', 'clone'].includes(record.command)) entry.tree = null;
         const queued = track(entry, record);
@@ -755,7 +760,7 @@ function createBackend({ smoke = false, dataDir, piEnv = () => process.env, keep
 
   // A page loads Chart.js, D3, topojson and map files from Texture's copies: the renderer leaves a marker where each
   // goes (see bundledLibrary in renderer.js), and this puts the file in. Only these files, read from node_modules.
-  const widgetFiles = { 'chart.js': 'chart.js/dist/chart.umd.min.js', d3: 'd3/dist/d3.min.js', 'topojson-client': 'topojson-client/dist/topojson-client.min.js' };
+  const widgetFiles = { 'chart.js': 'chart.js/dist/chart.umd.min.js', d3: 'd3/dist/d3.min.js', 'topojson-client': 'topojson-client/dist/topojson-client.min.js', lucide: 'lucide/dist/umd/lucide.min.js' };
   const widgetMaps = new Set(['us-atlas/states-10m.json', 'us-atlas/counties-10m.json', 'us-atlas/nation-10m.json', 'us-atlas/states-albers-10m.json',
     'us-atlas/counties-albers-10m.json', 'us-atlas/nation-albers-10m.json', 'world-atlas/countries-110m.json', 'world-atlas/countries-50m.json',
     'world-atlas/land-110m.json', 'world-atlas/land-50m.json']);
@@ -783,6 +788,7 @@ function createBackend({ smoke = false, dataDir, piEnv = () => process.env, keep
     return join(artifacts, name);
   }
   const files = createFiles({ dataDir, artifactPath }); // the files Pi makes: cards, previews and downloads
+  const pluginStore = createPluginStore({ dataDir }); // external plugins in <dataDir>/plugins/<id>/
 
   // A client: one window of the desktop app, or one connection to the server. It has its own open folder, and the
   // chats it has open (attached) are kept running for it.
@@ -1056,6 +1062,31 @@ function createBackend({ smoke = false, dataDir, piEnv = () => process.env, keep
         const dirs = new Set();
         for (const file of files) for (let i = file.indexOf('/'); i !== -1; i = file.indexOf('/', i + 1)) dirs.add(file.slice(0, i + 1));
         return [...dirs, ...files];
+      },
+      plugins: (opts) => pluginStore.list(opts && typeof opts === 'object' ? { platform: opts.platform ?? null } : {}),
+      installPlugin: (sourcePath) => pluginStore.install(sourcePath),
+      removePlugin: (id) => pluginStore.remove(id),
+      // Lists direct children of any directory (supports ~/, absolute paths, ../, and workspace-relative paths) for Tab completion.
+      listDir: async (dir = '') => {
+        if (typeof dir !== 'string' || dir.length > 4096 || dir.includes('\0')) return [];
+        const home = homedir();
+        const expanded = dir === '~' ? home : dir.startsWith('~/') ? join(home, dir.slice(2)) : dir;
+        const base = client.workspace || home;
+        const target = expanded ? (isAbsolute(expanded) ? expanded : resolve(base, expanded)) : base;
+        let entries;
+        try { entries = await readdir(target, { withFileTypes: true }); } catch { return []; }
+        const prefix = dir && !dir.endsWith('/') ? dir + '/' : dir;
+        const items = [];
+        for (const entry of entries) {
+          let isDir = entry.isDirectory();
+          if (!isDir && entry.isSymbolicLink()) {
+            try { isDir = (await stat(join(target, entry.name))).isDirectory(); } catch {}
+          }
+          items.push({ name: prefix + entry.name + (isDir ? '/' : ''), isDir });
+          if (items.length >= 1000) break;
+        }
+        items.sort((a, b) => (a.isDir === b.isDir ? a.name.localeCompare(b.name) : a.isDir ? -1 : 1));
+        return items.slice(0, 500).map(i => i.name);
       },
       // Texture's built-in extensions are listed with Pi's, switchable like them (see togglePackageResources).
       packages: async () => {

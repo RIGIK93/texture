@@ -373,7 +373,7 @@
     const link = el('a', { href: url, download: '' });
     document.body.append(link); link.click(); link.remove();
   }
-  const passthrough = ['openChat', 'adoptChat', 'closeChat', 'prompt', 'queue', 'stopMonitor', 'branches', 'branchMessages', 'nameBranch', 'goToBranch', 'abort', 'files', 'resolvePaths', 'sessions', 'rpc', 'artifact',
+  const passthrough = ['openChat', 'adoptChat', 'closeChat', 'prompt', 'queue', 'stopMonitor', 'branches', 'branchMessages', 'nameBranch', 'goToBranch', 'abort', 'files', 'listDir', 'plugins', 'installPlugin', 'removePlugin', 'resolvePaths', 'sessions', 'rpc', 'artifact',
     'packages', 'togglePackageResource', 'togglePackageResources', 'packageReadme', 'saveDefaults', 'replyLimit', 'setReplyLimit', 'chatSettings', 'setChatSettings', 'installPackage', 'removePackage', 'packageUpdates', 'updatePackage', 'updatePackages', 'connectors', 'connectorStates', 'connectorCatalog', 'connectorReadme', 'connectorKey', 'connectorConfig', 'editConnector', 'addConnector', 'toggleConnectors', 'removeConnector', 'connectorLogin', 'connectorLogout', 'loginProviders', 'login', 'loginAnswer', 'loginCancel', 'logout', 'searchPackages', 'catalogPage', 'usage', 'openSessionFile', 'openSessionFolder', 'openListedFolder', 'readTranscript', 'projectHolder', 'searchSessions',
     'reply', 'running', 'attachChat', 'tasks', 'saveTask', 'switchTask', 'runTask', 'deleteTask', 'tasksSeen', 'taskFolders', 'taskModels', 'fileInfo', 'fileData', 'filePreview'];
   // The phone's own server keeps your devices too (TEXTURE_HUB in server.cjs): the desktop's device calls.

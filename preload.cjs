@@ -24,6 +24,11 @@ contextBridge.exposeInMainWorld('pi', {
   pickFiles: () => ipcRenderer.invoke('pi:pickFiles'),
   abort: chatId => ipcRenderer.invoke('pi:abort', chatId),
   files: () => ipcRenderer.invoke('pi:files'),
+  listDir: dir => ipcRenderer.invoke('pi:listDir', dir),
+  plugins: opts => ipcRenderer.invoke('pi:plugins', opts),
+  installPlugin: sourcePath => ipcRenderer.invoke('pi:installPlugin', sourcePath),
+  removePlugin: id => ipcRenderer.invoke('pi:removePlugin', id),
+  pickPluginFolder: () => ipcRenderer.invoke('pi:pickPluginFolder'),
   resolvePaths: tokens => ipcRenderer.invoke('pi:resolvePaths', tokens),
   // Files Pi made (files.cjs, file-cards.js).
   fileInfo: targets => ipcRenderer.invoke('pi:fileInfo', targets),

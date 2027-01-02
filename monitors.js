@@ -1,11 +1,8 @@
 // What Pi watches in the background (its monitor tool, pi/monitor.mjs): the running commands at the end of the chat, each
 // with Stop, and among the messages what they printed, folded to a line. The backend tells every client (texture_monitors).
 // chat.monitors: [{ id, name, command, minutes, since }]. chat.monitorNews: Pi is about to be told of something.
-const monitorIcons = {
-  pulse: '<path d="M22 12h-2.5a2 2 0 0 0-1.9 1.5l-2.4 8.3a.25.25 0 0 1-.5 0L9.2 2.2a.25.25 0 0 0-.5 0l-2.3 8.3A2 2 0 0 1 4.5 12H2"/>',
-  stop: '<rect width="12" height="12" x="6" y="6" rx="2"/>',
-};
-const monitorIcon = name => '<svg viewBox="0 0 24 24" aria-hidden="true">' + monitorIcons[name] + '</svg>';
+const monitorIconNames = { pulse: 'activity', stop: 'square' };
+const monitorIcon = name => textureIconHTML(monitorIconNames[name] ?? name);
 
 // A chat like this keeps its Pi when you go to another one.
 const keepsPi = chat => !!(chat.busy || chat.monitors?.length || chat.monitorNews);

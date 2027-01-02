@@ -118,8 +118,7 @@ const builtins = [
 // These need Pi's terminal interface, so Texture lists them and explains where to run them.
 const terminalOnly = ['settings', 'scoped-models', 'resume', 'reload', 'import', 'share', 'bug', 'trust', 'llama', 'hotkeys', 'changelog', 'quit']
   .map(name => ({ name, description: 'Run this in the pi terminal app', source: 'terminal' }));
-let piCommands = [], menuItems = [], menuIndex = 0;
-const argCache = new Map();
+let piCommands = [];
 window.lucide?.createIcons();
 
 // On a touch screen the keyboard comes up only when you ask for it: the app focuses the message box for you (a chat
@@ -370,10 +369,7 @@ function widgetPage(code) {
 }
 // q4_revenue_by_product_line -> "Q4 revenue by product line"
 const widgetName = title => { const words = String(title || 'widget').replace(/[_-]+/g, ' ').trim(); return words.charAt(0).toUpperCase() + words.slice(1); };
-const widgetIcons = {
-  code: '<svg viewBox="0 0 24 24"><path d="m18 16 4-4-4-4"/><path d="m6 8-4 4 4 4"/><path d="m14.5 4-5 16"/></svg>',
-  open: '<svg viewBox="0 0 24 24"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg>',
-};
+const widgetIcons = { code: textureIconHTML('code-xml'), open: textureIconHTML('external-link') };
 // The card a widget sits in: while Pi writes it, a line saying so; then the widget, with its name and actions below.
 function widgetShell(chat, id) {
   chat.widgets ??= new Map();
@@ -512,8 +508,8 @@ marked.use({
 
 // Every code block gets a Copy button in its top right corner (shown on hover, always on a touch screen). The block
 // goes in a box of its own so the button stays put while the code scrolls sideways.
-const copyIcon = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8.5" y="8.5" width="11" height="11" rx="2.5"/><path d="M15.5 8.5V6.5a2 2 0 0 0-2-2h-7a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h2"/></svg>';
-const copiedIcon = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+const copyIcon = textureIconHTML('copy');
+const copiedIcon = textureIconHTML('check');
 function copyableCode(pre) {
   if (pre.parentElement?.classList.contains('code-block')) return pre.parentElement;
   const box = document.createElement('div');
@@ -902,11 +898,8 @@ let pkgDevice = 'local';
 // pi.hub: a phone running its own server, which keeps your devices as the desktop does (hub.cjs).
 const pkgServers = () => pi.devices && (!pi.remote || pi.hub) ? deviceList.filter(d => d.kind === 'server') : [];
 const deviceIcons = {
-  local: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect width="20" height="14" x="2" y="3" rx="2"/><line x1="8" x2="16" y1="21" y2="21"/><line x1="12" x2="12" y1="17" y2="21"/></svg>',
-  server: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect width="20" height="8" x="2" y="2" rx="2" ry="2"/><rect width="20" height="8" x="2" y="14" rx="2" ry="2"/><line x1="6" x2="6.01" y1="6" y2="6"/><line x1="6" x2="6.01" y1="18" y2="18"/></svg>',
-  gear: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>',
-  plus: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg>',
-  all: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>',
+  local: textureIconHTML('monitor'), server: textureIconHTML('server'), gear: textureIconHTML('settings'),
+  plus: textureIconHTML('plus'), all: textureIconHTML('copy'),
 };
 const cleanError = err => (err?.message ?? String(err)).replace(/^Error invoking remote method '[^']+': (?:Error: )?/, '');
 const deviceOf = id => deviceList.find(d => d.id === id) ?? { id, kind: 'server', name: 'a removed device', status: 'offline' };
@@ -1212,13 +1205,9 @@ loadDevices();
 // one block per stretch of work. While Pi works its top line is live (the step running, the count, the time) with the
 // running command's last lines under it; after, it reads "Worked · 14 steps · 2m 10s" and opens into one line a step.
 const stepIcons = {
-  read: '<svg viewBox="0 0 24 24"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/></svg>',
-  bash: '<svg viewBox="0 0 24 24"><polyline points="4 17 10 11 4 5"/><line x1="12" x2="20" y1="19" y2="19"/></svg>',
-  edit: '<svg viewBox="0 0 24 24"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/></svg>',
-  search: '<svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>',
-  list: '<svg viewBox="0 0 24 24"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></svg>',
-  tool: '<svg viewBox="0 0 24 24"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>',
-  note: '<svg viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>',
+  read: textureIconHTML('file-text'), bash: textureIconHTML('terminal'), edit: textureIconHTML('pencil'),
+  search: textureIconHTML('search'), list: textureIconHTML('folder'), tool: textureIconHTML('wrench'),
+  note: textureIconHTML('message-square'),
 };
 const minutes = ms => { const s = Math.max(0, Math.round(ms / 1000)); return s < 60 ? s + 's' : Math.floor(s / 60) + 'm ' + String(s % 60).padStart(2, '0') + 's'; };
 const clock = ms => { const s = Math.max(0, Math.floor(ms / 1000)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
@@ -1466,7 +1455,7 @@ function piNotice(message, type, chat = active) {
     if (chat === active) follow();
     group = document.createElement('details');
     group.className = 'message notice notice-group';
-    group.innerHTML = '<summary><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>'
+    group.innerHTML = '<summary>' + textureIconHTML('info')
       + '<span class="notice-title"></span><span class="notice-meta"></span></summary><ol class="notice-list"></ol>';
     group.sources = [];
     chat.el.append(group);
@@ -1602,7 +1591,7 @@ async function setModel(chat, provider, modelId) {
   }
   saveDefaults(chat, { provider: model.provider ?? provider, modelId: model.id ?? modelId, ...(remembered ? { thinkingLevel: chat.thinking } : {}) });
   showModel(chat);
-  if (chat === active) argCache.delete('thinking');
+  if (chat === active) promptPicker.deleteCache('thinking');
   return model;
 }
 async function setThinking(chat, level) {
@@ -1665,7 +1654,7 @@ function pickFrom(anchor, items, { filter = false, star, onPreview } = {}) {
           button.title = item.starred ? 'Unstar' : 'Star: keep it at the top';
           button.setAttribute('aria-label', button.title);
           button.setAttribute('aria-pressed', String(!!item.starred));
-          button.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.123 2.123 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.123 2.123 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.122 2.122 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.122 2.122 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.122 2.122 0 0 0 1.597-1.16z"/></svg><span class="picker-check" aria-hidden="true">✓</span>';
+          button.innerHTML = textureIconHTML('star') + '<span class="picker-check" aria-hidden="true">✓</span>';
           // Toggles in place: the row stays highlighted where the list moves it, and the picker stays open.
           button.onmousedown = event => {
             event.preventDefault(); event.stopPropagation();
@@ -1952,7 +1941,7 @@ function activate(chat) {
   saveDraftSoon(); // keeps what was typed while the app started up
   $('welcome').hidden = [...chat.el.children].some(el => !el.matches('.notice'));
   showModel(chat);
-  argCache.delete('thinking'); argCache.delete('fork'); hideMenu();
+  promptPicker.deleteCache('thinking'); promptPicker.deleteCache('fork'); hideMenu();
   pinned = chat.pinned;
   scroll.scrollTop = chat.pinned ? scroll.scrollHeight : chat.scrollTop;
   showToBottom();
@@ -2021,7 +2010,7 @@ async function syncState(chat = active) {
   Object.assign(chat, { sessionFile: state.sessionFile, model: state.model, thinking: state.thinkingLevel });
   if (unsaved && chat.sessionFile) restoreDraft(chat);
   showModel(chat);
-  if (chat === active) { argCache.delete('thinking'); argCache.delete('fork'); }
+  if (chat === active) { promptPicker.deleteCache('thinking'); promptPicker.deleteCache('fork'); }
   refreshHistory();
   refreshStats(chat);
 }
@@ -2100,6 +2089,140 @@ async function newChatIn(cwd) {
     error(cleanError(err));
   } finally { openingElsewhere = null; }
 }
+// Output artifacts only (excludes edited HTML source files like index.html).
+const GENERATED_FILE_EXT = /\.(?:pdf|docx?|dotx|pptx?|ppsx|potx|xlsx?|csv|tsv|odt|ods|odp|rtf|epub|pages|numbers|mp4|webm|mov|mp3|wav|m4a|ogg|png|jpe?g|gif|webp|svg|bmp|avif)$/i;
+function getActiveChatArtifacts() {
+  if (!active?.el) return [];
+  const items = [];
+  for (const card of active.el.querySelectorAll('.file-card')) {
+    const path = card.dataset.path ?? '';
+    if (!path || !GENERATED_FILE_EXT.test(path)) continue;
+    const title = card.querySelector('.file-name')?.textContent?.trim() || path.split(/[\\/]/).pop() || 'File';
+    items.push({ kind: 'file', title, path, el: card });
+  }
+  for (const card of active.el.querySelectorAll('.artifact')) {
+    const title = card.querySelector('.artifact-name')?.textContent?.trim() || 'Webpage';
+    items.push({ kind: 'webpage', title, path: null, el: card });
+  }
+  for (const card of active.el.querySelectorAll('.widget')) {
+    const title = card.querySelector('.widget-name')?.textContent?.trim() || 'Widget';
+    items.push({ kind: 'widget', title, path: null, el: card });
+  }
+  return items;
+}
+let lastChatActiveSig = '';
+function currentChatPayload() {
+  if (!active?.sessionFile) return { chat: null, artifacts: [] };
+  const s = sessions.find(x => x.path === active.sessionFile);
+  const info = normalizeSidebarRow({
+    ...(s ?? {}),
+    path: active.sessionFile,
+    label: s?.name || s?.title || active.title || 'Untitled chat',
+    chat: active,
+  });
+  return {
+    chat: {
+      key: info.key,
+      path: info.path,
+      device: info.device,
+      label: info.label,
+      folder: info.folder,
+      modified: info.modified,
+      active: true,
+    },
+    artifacts: getActiveChatArtifacts().map(({ kind, title, path }, index) => ({ index, kind, title, path })),
+  };
+}
+function savedChatSummaries() {
+  const open = [...chats.values()];
+  return sessions.map(s => {
+    const row = normalizeSidebarRow({ ...s, label: s.name || s.title || 'Untitled chat', chat: open.find(c => c.sessionFile === s.path) });
+    return {
+      key: row.key,
+      path: row.path,
+      device: row.device,
+      label: row.label,
+      folder: row.folder,
+      modified: row.modified,
+      active: row.active,
+    };
+  }).filter(r => !!r.key);
+}
+function emitChatActiveIfChanged() {
+  if (typeof plugins === 'undefined') return;
+  const payload = currentChatPayload();
+  const sig = JSON.stringify(payload);
+  if (sig === lastChatActiveSig) return;
+  lastChatActiveSig = sig;
+  plugins.emit('chat:active', payload);
+}
+// Generic sidebar hooks so plugins (bookmarks, scoped workspaces, archive/delete) can render pinned sections,
+// add per-chat row actions, and apply a beframe-style scope filter without touching history internals.
+const sidebarRowActions = [];
+let sidebarScopeFilter = null;
+const sidebarRowKey = row => row?.path ? ((row.device ?? 'local') + '\n' + row.path) : null;
+const normalizeSidebarRow = row => {
+  const current = !!(row.chat && row.chat === active && !view);
+  const busy = !!(row.chat?.busy || (!row.chat && row.working));
+  const watching = !!row.chat?.monitors?.length;
+  const unreadKind = unread.has(row.path) ? 'done' : (row.unread || null);
+  return {
+    key: sidebarRowKey(row),
+    path: row.path ?? null,
+    device: row.device ?? 'local',
+    label: row.label,
+    title: row.title ?? row.label,
+    cwd: row.here === false ? row.cwd : $('cwd').title,
+    folder: row.here === false ? row.folder : $('cwd').textContent,
+    modified: row.modified ?? 0,
+    parent: row.parent ?? null,
+    branch: row.branch ?? null,
+    active: current,
+    busy,
+    watching,
+    unread: unreadKind,
+    _raw: row,
+  };
+};
+window.textureSidebar = {
+  get slot() { return $('sidebar-plugins'); },
+  get smokeTest() { return smokeTest; },
+  ago: ts => ts ? ago(ts) : '',
+  keyOf: (device, path) => path ? ((device ?? 'local') + '\n' + path) : null,
+  registerRowAction(fn) {
+    if (typeof fn !== 'function') return () => {};
+    sidebarRowActions.push(fn);
+    renderHistory();
+    return () => {
+      const i = sidebarRowActions.indexOf(fn);
+      if (i !== -1) sidebarRowActions.splice(i, 1);
+      renderHistory();
+    };
+  },
+  setFilter(fn) {
+    sidebarScopeFilter = typeof fn === 'function' ? fn : null;
+    renderHistory();
+  },
+  openChat(info) {
+    if (!info) return;
+    if (info._raw?.chat) return activate(info._raw.chat);
+    const open = info.path && [...chats.values()].find(c => c.sessionFile === info.path);
+    if (open) return activate(open);
+    if (info.path) return openSaved(info.path);
+  },
+  getActiveChat() {
+    if (!active?.sessionFile) return null;
+    const s = sessions.find(x => x.path === active.sessionFile);
+    return normalizeSidebarRow({
+      ...(s ?? {}),
+      path: active.sessionFile,
+      label: s?.name || s?.title || active.title || 'Untitled chat',
+      chat: active,
+    });
+  },
+  refresh: () => renderHistory(),
+  notice: msg => notice(msg),
+};
 function renderHistory() {
   const open = [...chats.values()];
   const rows = sessions.map(s => ({ ...s, label: s.name || s.title || 'Untitled chat', chat: open.find(c => c.sessionFile === s.path) }));
@@ -2141,12 +2264,35 @@ function renderHistory() {
     button.onclick = () => row.chat ? activate(row.chat) : openSaved(row.path);
     button.disabled = current;
     li.append(button);
+    if (sidebarRowActions.length) {
+      const info = normalizeSidebarRow(row);
+      const wrap = document.createElement('div');
+      wrap.className = 'history-row-actions';
+      for (const fn of sidebarRowActions) {
+        try {
+          const el = fn(info);
+          if (el) wrap.append(el);
+        } catch (err) { console.error('[sidebar action]', err); }
+      }
+      if (wrap.childNodes.length) { li.classList.add('history-row'); li.append(wrap); }
+    }
     return li;
   };
+  if (typeof plugins !== 'undefined') {
+    plugins.emit('history:render', {
+      rows: rows.map(normalizeSidebarRow),
+      searching: !!search.query,
+      filtered: !!sidebarScopeFilter,
+    });
+    emitChatActiveIfChanged();
+  }
   if (search.query) return renderSearch(rows, historyItem);
+  const visibleRows = sidebarScopeFilter ? rows.filter(row => {
+    try { return !!sidebarScopeFilter(normalizeSidebarRow(row)); } catch { return true; }
+  }) : rows;
   const here = $('cwd').title;
-  const groups = new Map([[here, { cwd: here, folder: $('cwd').textContent, rows: [] }]]);
-  for (const row of rows) {
+  const groups = new Map(sidebarScopeFilter ? [] : [[here, { cwd: here, folder: $('cwd').textContent, rows: [] }]]);
+  for (const row of visibleRows) {
     const cwd = row.here === false ? row.cwd : here;
     if (!groups.has(cwd)) groups.set(cwd, { cwd, folder: row.folder, rows: [] });
     groups.get(cwd).rows.push(row);
@@ -2294,7 +2440,7 @@ function renderForks() {
     const back = document.createElement('button');
     back.type = 'button'; back.disabled = !original;
     back.title = original ? 'Open “' + sessionName(original) + '”, the chat this was forked from' : 'The chat this was forked from is not in this folder’s history';
-    back.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="18" r="3"/><circle cx="6" cy="6" r="3"/><path d="M6 21V9a9 9 0 0 0 9 9"/></svg><span class="fork-label">Forked from</span><span class="fork-parent"></span>';
+    back.innerHTML = textureIconHTML('git-fork') + '<span class="fork-label">Forked from</span><span class="fork-parent"></span>';
     back.querySelector('.fork-parent').textContent = sessionName(original);
     back.setAttribute('aria-label', 'Forked from ' + sessionName(original));
     back.onclick = () => goToChat(parentPath, chat.sessionFile);
@@ -2440,11 +2586,7 @@ async function forkAt(source, target, after = false, end = null) {
   } catch (err) { if (chats.has(chat.id)) error(err.message ?? String(err), chat); }
   finally { if (chat.opening) { chat.opening = false; controls(); } }
 }
-const icons = {
-  copy: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>',
-  copied: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>',
-  fork: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="18" r="3"/><circle cx="6" cy="6" r="3"/><circle cx="18" cy="6" r="3"/><path d="M18 9v2c0 .6-.4 1-1 1H7c-.6 0-1-.4-1-1V9"/><path d="M12 12v3"/></svg>',
-};
+const icons = { copy: textureIconHTML('copy'), copied: textureIconHTML('check'), fork: textureIconHTML('git-fork') };
 // Each message has Copy (its whole text, as written: markdown for Pi's replies) and Fork, shown on hover; yours also Edit
 // and its versions (see branches.js).
 const messageText = new WeakMap();
@@ -2690,6 +2832,10 @@ $('composer').addEventListener('submit', async event => {
       try { await runBuiltin(name, args.trim(), chat); } catch (err) { error(err.message ?? String(err), chat); }
       return;
     }
+    if (plugins.runSlashCommand(name, args.trim())) {
+      prompt.value = ''; saveDraftNow();
+      return;
+    }
     if (terminalOnly.some(c => c.name === name) && !piCommands.some(c => c.name === name)) {
       return error('/' + name + ' needs Pi\'s terminal interface. Run pi in a terminal and use /' + name + ' there.');
     }
@@ -2745,97 +2891,548 @@ $('composer').addEventListener('submit', async event => {
   }
 });
 const menu = $('command-menu');
-function hideMenu() { menu.hidden = true; menuItems = []; prompt.removeAttribute('aria-activedescendant'); }
-// Loads a suggestion list once, then redraws the menu if it still applies.
-function cached(key, load) {
-  if (argCache.has(key)) return argCache.get(key);
-  argCache.set(key, null);
-  load().then(value => { argCache.set(key, value); updateMenu(); }).catch(() => argCache.delete(key));
-  return null;
+const promptPicker = PromptPicker.create({
+  prompt,
+  menu,
+  bar: $('command-picker-bar'),
+  getBuiltins: () => builtins,
+  getPiCommands: () => piCommands,
+  getTerminalOnly: () => terminalOnly,
+  getActive: () => active,
+  rpc: (type, args, chat) => rpc(type, args, chat),
+  getFiles: () => pi.files(),
+  listDir: dir => pi.listDir(dir),
+});
+const disabledPlugins = (() => {
+  try { return new Set(JSON.parse(localStorage.getItem('disabledPlugins') || '[]')); } catch { return new Set(); }
+})();
+function saveDisabledPlugins() {
+  try { localStorage.setItem('disabledPlugins', JSON.stringify([...disabledPlugins])); } catch {}
 }
-const rank = (items, query, key) => {
-  const q = query.toLowerCase();
-  return [...items.filter(i => key(i).toLowerCase().startsWith(q)), ...items.filter(i => !key(i).toLowerCase().startsWith(q) && key(i).toLowerCase().includes(q))];
-};
-// Each suggestion has a label, description, source and the full text it puts in the box.
-function suggestions() {
-  const text = prompt.value, caret = prompt.selectionStart;
-  let match = /^\/([\w:.-]*)$/.exec(text);
-  if (match) {
-    const all = [...builtins, ...piCommands, ...terminalOnly].filter((c, i, list) => list.findIndex(o => o.name === c.name) === i);
-    return rank(all, match[1], c => c.name).map(c => ({ label: '/' + c.name, description: (c.hint ? c.hint + '  ' : '') + (c.description ?? ''), source: c.source, value: '/' + c.name + ' ' }));
+const pluginGrants = (() => {
+  try {
+    const raw = JSON.parse(localStorage.getItem('pluginCapabilityGrants') || '{}');
+    return raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
+  } catch { return {}; }
+})();
+function savePluginGrants() {
+  try { localStorage.setItem('pluginCapabilityGrants', JSON.stringify(pluginGrants)); } catch {}
+}
+const pluginPendingApprovals = new Map(); // pluginId -> string[] (capabilities declared but not yet granted)
+function getGrantedCapabilities(plugin) {
+  const declared = Array.isArray(plugin?.capabilities) ? plugin.capabilities : [];
+  if (!declared.length) return [];
+  const stored = Array.isArray(pluginGrants[plugin.id]) ? new Set(pluginGrants[plugin.id]) : null;
+  if (!stored) return [];
+  return declared.filter(c => stored.has(c));
+}
+function unapprovedCapabilities(plugin) {
+  const declared = Array.isArray(plugin?.capabilities) ? plugin.capabilities : [];
+  if (!declared.length) return [];
+  const stored = Array.isArray(pluginGrants[plugin.id]) ? new Set(pluginGrants[plugin.id]) : new Set();
+  return declared.filter(c => !stored.has(c));
+}
+const plugins = TexturePlugins.create({
+  onError: (err, context) => console.error('[plugins]', context, err),
+  isPluginDisabled: id => disabledPlugins.has(id) || pluginPendingApprovals.has(id),
+  mountHost: (def, { placement }) => {
+    if (def.selfMounted) return null;
+    const existing = placement === 'main' ? $(def.id) : null;
+    if (existing) return { container: existing };
+    // Dynamic plugin side pane reusing Texture's resizable sidePane() helper.
+    if ((placement === 'side' || placement === 'either') && typeof sidePane === 'function') {
+      const el = document.createElement('aside');
+      el.className = 'file-viewer plugin-pane';
+      el.id = 'plugin-pane-' + def.id.replace(/[^a-z0-9_-]/gi, '-');
+      el.hidden = true;
+      el.setAttribute('aria-label', def.title);
+      const bar = document.createElement('div');
+      bar.className = 'file-viewer-bar';
+      const closeBtn = document.createElement('button');
+      closeBtn.type = 'button';
+      closeBtn.className = 'file-action file-viewer-close';
+      closeBtn.title = 'Close';
+      closeBtn.setAttribute('aria-label', 'Close');
+      closeBtn.textContent = '×';
+      closeBtn.onclick = () => plugins.closeBuffer(def.id);
+      const title = document.createElement('strong');
+      title.className = 'file-name';
+      title.textContent = def.title;
+      const body = document.createElement('div');
+      body.className = 'plugin-pane-body';
+      body.style.cssText = 'flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;';
+      bar.append(closeBtn, title);
+      el.append(bar, body);
+      document.body.append(el);
+      const side = sidePane(el, { key: 'pluginWidth:' + def.id, label: def.title + ' width' });
+      el.hidden = false;
+      side.show(true);
+      return { container: body, el, side };
+    }
+    return null;
+  },
+  unmountHost: (def, handle) => {
+    if (handle?.side && handle?.el) {
+      handle.el.hidden = true;
+      handle.side.show(false);
+      handle.el.remove();
+      return;
+    }
+    const section = $(def.id);
+    if (section) section.hidden = true;
+    const nav = $(def.id + '-nav');
+    if (nav) { nav.classList.remove('active'); nav.removeAttribute('aria-current'); }
+  },
+  sendToChat: (item) => {
+    if (!item) return;
+    if (view) showView(null);
+    const snippet = item.type === 'file' || item.type === 'folder' ? '@' + item.path + ' ' : (item.text ?? '');
+    if (!snippet) return;
+    const sep = prompt.value && !/\s$/.test(prompt.value) ? ' ' : '';
+    prompt.value += sep + snippet;
+    prompt.focus();
+    saveDraftNow();
+  },
+  fallbackOpen: (item) => {
+    if (!item) return null;
+    if (item.type === 'file' && item.path) {
+      return item.open ? item.open() : openFileItem(item);
+    }
+    if (item.type === 'url' && item.url) {
+      return pi.openExternal(item.url);
+    }
+    return null;
+  },
+});
+plugins.registerAction({
+  id: 'chat:attach',
+  title: 'Attach to chat',
+  description: 'Add a file, folder, or text selection to the active prompt',
+  keywords: ['send', 'context', 'include', 'mention', 'attach'],
+  source: 'texture',
+  accepts: ['file', 'folder', 'selection', 'text'],
+  run: item => plugins.sendContext(item),
+});
+plugins.attachPromptPicker(promptPicker);
+window.texturePlugins = plugins;
+
+async function answerCallBuffer(chat, { id, placeholder }) {
+  let answer;
+  try {
+    const req = JSON.parse(placeholder || '{}');
+    if (req.action === 'list') {
+      answer = { result: plugins.listBuffers({ openOnly: req.openOnly !== false }) };
+    } else if (req.action === 'call') {
+      if (typeof req.buffer !== 'string' || !req.buffer.trim()) throw Error('Give a buffer id.');
+      if (typeof req.method !== 'string' || !req.method.trim()) throw Error('Give a method name.');
+      const buf = plugins.getBuffer(req.buffer);
+      if (!buf) throw Error(`Unknown buffer "${req.buffer}".`);
+      if (!buf.open) throw Error(`Buffer "${req.buffer}" is not open.`);
+      const result = await plugins.callBuffer(req.buffer, req.method, req.args ?? {});
+      answer = { result: result ?? null };
+    } else {
+      throw Error('Unknown action: use "list" or "call".');
+    }
+  } catch (err) {
+    answer = { error: cleanError(err) };
   }
-  match = /^\/(model|thinking|fork)\s+(\S*)$/.exec(text);
-  if (match) {
-    const [, command, query] = match;
-    if (command === 'model') {
-      const models = cached('model', async () => (await rpc('get_available_models')).models) ?? [];
-      return rank(models, query, m => m.provider + '/' + m.id + ' ' + (m.name ?? '')).map(m => {
-        const current = active.model && m.provider === active.model.provider && m.id === active.model.id;
-        return { label: m.provider + '/' + m.id, description: (m.name ?? '') + (current ? ' · current' : ''), source: m.reasoning ? 'reasoning' : '', value: '/model ' + m.provider + '/' + m.id };
+  api(chat.device).reply(chat.id, id, JSON.stringify(answer)).catch(() => {});
+}
+
+// External plugin loader + live reload (/plugins, /plugins reload).
+// Runs plugins inside isolated sandboxed iframes (via pi.artifact + pageURL) so Texture's strict CSP stays intact.
+const externalPluginIds = new Set();
+let pluginLoadErrors = [], pluginDirPath = '', lastBrowserState = null;
+const pluginFrames = new Map(); // iframe -> { pluginId, bufferId, capabilities, subscriptions, ready, initialContext, pendingContext, queue }
+const pendingPluginCalls = new Map(); // callId -> { iframe, resolve, reject, timer }
+const browserViewBuffers = new Set(); // bufferIds whose plugin declares "browser-view"
+let nextPluginCallId = 0;
+const PLUGIN_STORAGE_LIMIT = 256 * 1024;
+const PLUGIN_KEY_PATTERN = /^[a-zA-Z0-9._:-]{1,128}$/;
+const BROWSER_GO_ACTIONS = new Set(['back', 'forward', 'reload', 'stop']);
+
+function frameCovered(r, iframe) {
+  for (let i = 0; i <= 8; i++) for (let j = 0; j <= 8; j++) {
+    const top = document.elementFromPoint(r.x + 8 + (r.width - 16) * i / 8, r.y + 2 + (r.height - 4) * j / 8);
+    if (top !== iframe) return true;
+  }
+  return false;
+}
+
+function unsubscribePluginFrame(meta) {
+  if (!meta?.subscriptions) return;
+  for (const off of meta.subscriptions.values()) {
+    try { off(); } catch {}
+  }
+  meta.subscriptions.clear();
+}
+
+function pluginStorageKey(pluginId, key) {
+  if (typeof key !== 'string' || !PLUGIN_KEY_PATTERN.test(key)) throw Error('Invalid storage key');
+  return 'texturePlugin:' + pluginId + ':' + key;
+}
+
+function sendPluginHostMessage(iframe, message) {
+  const meta = pluginFrames.get(iframe);
+  if (!meta) return false;
+  if (meta.ready) {
+    iframe.contentWindow?.postMessage({ textureHost: true, ...message }, '*');
+  } else {
+    meta.queue.push(message);
+  }
+  return true;
+}
+
+function rejectPluginCallsFor(iframe, reason) {
+  for (const [id, pending] of pendingPluginCalls) {
+    if (pending.iframe !== iframe) continue;
+    clearTimeout(pending.timer);
+    pendingPluginCalls.delete(id);
+    pending.reject(Error(reason));
+  }
+}
+
+new MutationObserver(() => {
+  const css = typeof fileTheme === 'function' ? fileTheme().css : '';
+  for (const frame of pluginFrames.keys()) {
+    sendPluginHostMessage(frame, { kind: 'theme', payload: { css } });
+  }
+}).observe(document.documentElement, { attributeFilter: ['data-theme'] });
+
+addEventListener('message', event => {
+  const data = event.data;
+  if (!data || typeof data.texturePlugin !== 'string') return;
+  const entry = [...pluginFrames.entries()].find(([frame]) => frame.contentWindow === event.source);
+  if (!entry) return;
+  const [iframe, meta] = entry;
+  if (data.texturePlugin !== meta.pluginId) return;
+  const p = data.payload ?? {};
+  if (data.kind === 'ready') {
+    meta.ready = true;
+    if (meta.pendingContext !== undefined) {
+      const item = meta.pendingContext;
+      meta.pendingContext = undefined;
+      iframe.contentWindow?.postMessage({ textureHost: true, kind: 'context', payload: item }, '*');
+    }
+    while (meta.queue.length) {
+      const msg = meta.queue.shift();
+      iframe.contentWindow?.postMessage({ textureHost: true, ...msg }, '*');
+    }
+  } else if (data.kind === 'emit' && typeof p.event === 'string') {
+    if (!plugins.canEmitEvent(meta, p.event)) {
+      console.warn(`Plugin "${meta.pluginId}" cannot emit non-namespaced event "${p.event}".`);
+      return;
+    }
+    plugins.emit(p.event, p.payload);
+  } else if (data.kind === 'open' && p.item) {
+    try {
+      plugins.assertCapability(meta, 'host-open');
+      plugins.open(p.item, p.opts);
+    } catch (err) {
+      console.warn(cleanError(err));
+      return;
+    }
+  } else if (data.kind === 'sendContext' && p.item) {
+    try {
+      plugins.assertCapability(meta, 'chat-context');
+      plugins.sendContext(p.item, p.targetId);
+    } catch (err) {
+      console.warn(cleanError(err));
+      return;
+    }
+  } else if (data.kind === 'runAction' && typeof p.id === 'string') {
+    if (!plugins.canRunAction(meta, p.id)) {
+      console.warn(`Plugin "${meta.pluginId}" does not have the "host-actions" capability to run "${p.id}".`);
+      return;
+    }
+    plugins.runAction(p.id, p.item).catch(err => console.warn(cleanError(err)));
+  } else if (data.kind === 'subscribe' && typeof p.event === 'string') {
+    const required = plugins.requiredCapabilityForEvent(p.event);
+    if (!required) return; // only explicitly allowed capability events may cross into sandboxed iframes
+    try {
+      plugins.assertCapability(meta, required);
+    } catch (err) {
+      console.warn(cleanError(err));
+      return;
+    }
+    if (!meta.subscriptions.has(p.event)) {
+      const off = plugins.on(p.event, payload => {
+        sendPluginHostMessage(iframe, { kind: 'event', payload: { event: p.event, payload } });
       });
+      meta.subscriptions.set(p.event, off);
     }
-    if (command === 'thinking') {
-      const levels = cached('thinking', async () => (await rpc('get_available_thinking_levels')).levels) ?? [];
-      return rank(levels, query, l => l).map(l => ({ label: l, description: l === active.thinking ? 'current' : '', source: '', value: '/thinking ' + l }));
+    if (p.event === 'browser:state' && lastBrowserState) {
+      sendPluginHostMessage(iframe, { kind: 'event', payload: { event: 'browser:state', payload: lastBrowserState } });
+    } else if (p.event === 'chat:active') {
+      sendPluginHostMessage(iframe, { kind: 'event', payload: { event: 'chat:active', payload: currentChatPayload() } });
     }
-    const messages = cached('fork', async () => (await rpc('get_fork_messages')).messages) ?? [];
-    return rank(messages.map((m, i) => ({ n: String(i + 1), text: m.text.replace(/\s+/g, ' ') })), query, m => m.n + ' ' + m.text)
-      .map(m => ({ label: m.n, description: m.text, source: '', value: '/fork ' + m.n }));
+  } else if (data.kind === 'unsubscribe' && typeof p.event === 'string') {
+    const off = meta.subscriptions.get(p.event);
+    if (off) {
+      meta.subscriptions.delete(p.event);
+      try { off(); } catch {}
+    }
+  } else if (data.kind === 'result' || data.kind === 'error') {
+    const pending = pendingPluginCalls.get(p.id);
+    if (!pending || pending.iframe !== iframe) return;
+    clearTimeout(pending.timer);
+    pendingPluginCalls.delete(p.id);
+    if (data.kind === 'result') pending.resolve(p.result);
+    else pending.reject(Error(p.error || 'Plugin method failed'));
+  } else if (data.kind === 'request' && typeof p.id === 'number') {
+    const reply = (kind, payload) => iframe.contentWindow?.postMessage({ textureHost: true, kind, payload: { id: p.id, ...payload } }, '*');
+    const settlePromise = promise => Promise.resolve(promise)
+      .then(result => reply('result', { result: result ?? true }))
+      .catch(err => reply('error', { error: cleanError(err) }));
+    try {
+      const req = p.payload ?? {};
+      const requiredCap = plugins.requiredCapabilityForRequest(p.kind);
+      if (requiredCap) plugins.assertCapability(meta, requiredCap);
+      if (p.kind === 'storage.get') {
+        const raw = localStorage.getItem(pluginStorageKey(meta.pluginId, req.key));
+        reply('result', { result: raw === null ? null : JSON.parse(raw) });
+      } else if (p.kind === 'storage.set') {
+        const storageKey = pluginStorageKey(meta.pluginId, req.key);
+        const raw = JSON.stringify(req.value ?? null);
+        if (raw.length > PLUGIN_STORAGE_LIMIT) throw Error('Value exceeds 256 KB storage limit');
+        localStorage.setItem(storageKey, raw);
+        reply('result', { result: true });
+      } else if (p.kind === 'storage.remove') {
+        localStorage.removeItem(pluginStorageKey(meta.pluginId, req.key));
+        reply('result', { result: true });
+      } else if (p.kind === 'browser.open') {
+        if (!pi.browserOpen) throw Error('Browser view is not available on this platform.');
+        const url = req.url === undefined || req.url === null || req.url === '' ? undefined : String(req.url);
+        settlePromise(pi.browserOpen(url));
+      } else if (p.kind === 'browser.go') {
+        if (!pi.browserGo) throw Error('Browser view is not available on this platform.');
+        if (!BROWSER_GO_ACTIONS.has(req.where)) throw Error('Invalid browser action: ' + String(req.where));
+        settlePromise(pi.browserGo(req.where));
+      } else if (p.kind === 'browser.place') {
+        if (!pi.browserPlace) throw Error('Browser view is not available on this platform.');
+        if (!req.rect) {
+          settlePromise(pi.browserPlace(null));
+        } else {
+          const fr = iframe.getBoundingClientRect();
+          const x = Number(req.rect.x), y = Number(req.rect.y), width = Number(req.rect.width), height = Number(req.rect.height);
+          const rect = Number.isFinite(x) && Number.isFinite(y) && Number.isFinite(width) && Number.isFinite(height) && width > 8 && height > 8
+            ? { x: fr.x + x, y: fr.y + y, width, height }
+            : null;
+          const visible = rect && !frameCovered(rect, iframe) ? rect : null;
+          settlePromise(pi.browserPlace(visible));
+        }
+      } else if (p.kind === 'browser.close') {
+        if (!pi.browserClose) throw Error('Browser view is not available on this platform.');
+        settlePromise(pi.browserClose());
+      } else if (p.kind === 'browser.openExternal') {
+        if (!pi.openExternal) throw Error('External links are not available on this platform.');
+        if (typeof req.url !== 'string' || !/^https?:\/\//i.test(req.url)) throw Error('Only http and https URLs can be opened externally.');
+        settlePromise(pi.openExternal(req.url));
+      } else if (p.kind === 'chats.list') {
+        reply('result', { result: savedChatSummaries() });
+      } else if (p.kind === 'chats.active') {
+        reply('result', { result: currentChatPayload() });
+      } else if (p.kind === 'chats.open') {
+        const key = typeof req.key === 'string' ? req.key : '';
+        const sepIdx = key.indexOf('\n');
+        const targetPath = typeof req.path === 'string' ? req.path : (sepIdx !== -1 ? key.slice(sepIdx + 1) : '');
+        if (!targetPath) throw Error('Missing chat path or key.');
+        const openChat = [...chats.values()].find(c => c.sessionFile === targetPath);
+        if (openChat) activate(openChat);
+        else openSaved(targetPath);
+        reply('result', { result: true });
+      } else if (p.kind === 'chats.openArtifact') {
+        const list = getActiveChatArtifacts();
+        const match = Number.isInteger(req.index)
+          ? list[req.index]
+          : list.find(a => a.kind === req.kind && (req.path ? a.path === req.path : a.title === req.title));
+        if (!match) throw Error('Artifact not found in active chat.');
+        if (view) showView(null);
+        match.el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+        if (match.kind === 'file') match.el.open?.();
+        reply('result', { result: true });
+      } else if (p.kind === 'chats.rename') {
+        const name = typeof req.name === 'string' ? req.name.replace(/\s+/g, ' ').trim().slice(0, 200) : '';
+        if (!name) throw Error('Chat name cannot be empty.');
+        const key = typeof req.key === 'string' ? req.key : '';
+        const sepIdx = key.indexOf('\n');
+        const targetPath = typeof req.path === 'string' ? req.path : (sepIdx !== -1 ? key.slice(sepIdx + 1) : '');
+        const chat = targetPath
+          ? [...chats.values()].find(c => c.sessionFile === targetPath)
+          : active;
+        if (!chat) throw Error('Open the chat before renaming it.');
+        settlePromise((async () => {
+          await rpc('set_session_name', { name }, chat);
+          chat.title = name;
+          await refreshHistory();
+          return true;
+        })());
+      } else {
+        reply('error', { error: 'Unknown plugin request: ' + p.kind });
+      }
+    } catch (err) {
+      reply('error', { error: cleanError(err) });
+    }
   }
-  // @ file references anywhere in the message, completed at the caret.
-  match = /(?:^|\s)@([^\s@]*)$/.exec(text.slice(0, caret));
-  if (match) {
-    const files = cached('files', () => pi.files()) ?? [];
-    const start = caret - match[1].length;
-    return rank(files, match[1], f => f).slice(0, 200).map(f => ({ label: '@' + f, description: '', source: f.endsWith('/') ? 'folder' : 'file',
-      value: text.slice(0, start) + f + (f.endsWith('/') ? '' : ' ') + text.slice(caret), caret: start + f.length + (f.endsWith('/') ? 0 : 1) }));
+});
+
+async function loadExternalPlugins() {
+  for (const id of [...externalPluginIds]) { plugins.unloadPlugin(id); externalPluginIds.delete(id); }
+  pluginPendingApprovals.clear();
+  browserViewBuffers.clear();
+  pluginLoadErrors = [];
+  if (!pi.plugins) return { plugins: [], errors: [], dir: '' };
+  const platform = pi.remote ? 'web' : 'desktop';
+  const result = await pi.plugins({ platform }).catch(err => ({ dir: '', plugins: [], errors: [{ folder: 'plugins', message: cleanError(err) }] }));
+  pluginDirPath = result.dir ?? '';
+  pluginLoadErrors = result.errors ?? [];
+  for (const plugin of result.plugins ?? []) {
+    if (!plugin.sandbox) {
+      pluginLoadErrors.push({ folder: plugin.id, message: 'Unsandboxed plugins are disabled under strict CSP (set sandbox: true).' });
+      continue;
+    }
+    const grantedCapabilities = getGrantedCapabilities(plugin);
+    const pendingCapabilities = unapprovedCapabilities(plugin);
+    if (pendingCapabilities.length) pluginPendingApprovals.set(plugin.id, pendingCapabilities);
+    plugins.registerPlugin({ ...plugin, grantedCapabilities }, scoped => {
+      const specs = plugin.buffers?.length
+        ? plugin.buffers
+        : [{ id: plugin.id, title: plugin.name, description: plugin.description, placement: 'side' }];
+      for (const spec of specs) {
+        const bufferId = spec.id?.includes(':') ? spec.id : plugin.id + ':' + (spec.id || 'main');
+        let frame = null;
+        const methods = {};
+        if (spec.methods && typeof spec.methods === 'object' && !Array.isArray(spec.methods)) {
+          for (const [name, meta] of Object.entries(spec.methods)) {
+            if (!name || typeof name !== 'string') continue;
+            methods[name] = {
+              description: typeof meta?.description === 'string' ? meta.description : '',
+              input: meta?.input && typeof meta.input === 'object' ? meta.input : {},
+              call: (args = {}) => new Promise((resolve, reject) => {
+                if (!frame || !pluginFrames.has(frame)) {
+                  reject(Error(`Buffer "${bufferId}" is not open.`));
+                  return;
+                }
+                const id = ++nextPluginCallId;
+                const timer = setTimeout(() => {
+                  pendingPluginCalls.delete(id);
+                  reject(Error(`Method "${name}" on "${bufferId}" timed out.`));
+                }, 10_000);
+                pendingPluginCalls.set(id, { iframe: frame, resolve, reject, timer });
+                sendPluginHostMessage(frame, { kind: 'call', payload: { id, method: name, args } });
+              }),
+            };
+          }
+        }
+        const capabilities = [...grantedCapabilities];
+        if (capabilities.includes('browser-view')) browserViewBuffers.add(bufferId);
+        scoped.registerBuffer({
+          id: bufferId,
+          title: spec.title || plugin.name,
+          description: spec.description || plugin.description,
+          keywords: spec.keywords ?? [],
+          aliases: spec.aliases ?? [],
+          placement: spec.placement || 'side',
+          accepts: spec.accepts ?? [],
+          priority: spec.priority ?? 0,
+          match: plugins.matcherFromManifest(spec.match),
+          methods,
+          mount: (container, { context }) => {
+            if (!container) return;
+            const page = crypto.randomUUID() + '.html';
+            const themeCss = typeof fileTheme === 'function' ? fileTheme().css : '';
+            const html = plugins.buildSandboxHTML(plugin, { bufferId, context: context ?? null, themeCss, capabilities });
+            const iframe = document.createElement('iframe');
+            iframe.setAttribute('sandbox', 'allow-scripts');
+            iframe.title = spec.title || plugin.name;
+            iframe.style.cssText = 'flex:1;width:100%;height:100%;border:0;';
+            frame = iframe;
+            const frameMeta = { pluginId: plugin.id, bufferId, capabilities, subscriptions: new Map(), ready: false, initialContext: context, pendingContext: undefined, queue: [] };
+            pluginFrames.set(iframe, frameMeta);
+            container.replaceChildren(iframe);
+            pi.artifact(html, page).then(() => {
+              if (iframe.isConnected) iframe.src = pageURL(page);
+            }).catch(err => notice('Plugin "' + plugin.name + '" failed to load: ' + cleanError(err)));
+            return () => {
+              rejectPluginCallsFor(iframe, `Buffer "${bufferId}" was closed.`);
+              unsubscribePluginFrame(frameMeta);
+              if (capabilities.includes('browser-view')) pi.browserPlace?.(null).catch(() => {});
+              pluginFrames.delete(iframe);
+              iframe.remove();
+              frame = null;
+            };
+          },
+          onContext: item => {
+            const meta = frame && pluginFrames.get(frame);
+            if (!meta) return;
+            if (meta.ready) {
+              frame.contentWindow?.postMessage({ textureHost: true, kind: 'context', payload: item }, '*');
+            } else if (item !== meta.initialContext) {
+              meta.pendingContext = item;
+            }
+          },
+        });
+      }
+      for (const act of plugin.actions ?? []) {
+        scoped.registerAction({
+          id: act.id?.includes(':') ? act.id : plugin.id + ':' + act.id,
+          title: act.title || act.id,
+          description: act.description ?? '',
+          keywords: act.keywords ?? [],
+          aliases: act.aliases ?? [],
+          accepts: act.accepts ?? [],
+          run: item => plugins.openBuffer(
+            act.buffer?.includes(':') ? act.buffer : plugin.id + ':' + (act.buffer || specs[0].id || 'main'),
+            { context: item },
+          ),
+        });
+      }
+    });
+    externalPluginIds.add(plugin.id);
   }
-  return [];
+  return result;
 }
-function updateMenu() {
-  menuItems = suggestions();
-  if (!menuItems.length) return hideMenu();
-  menuIndex = Math.min(menuIndex, menuItems.length - 1);
-  menu.replaceChildren(...menuItems.map((c, i) => {
-    const li = document.createElement('li');
-    li.id = 'command-' + i; li.role = 'option';
-    li.setAttribute('aria-selected', i === menuIndex);
-    const name = document.createElement('span'); name.className = 'command-name'; name.textContent = c.label;
-    const desc = document.createElement('span'); desc.className = 'command-desc'; desc.textContent = c.description;
-    const src = document.createElement('span'); src.className = 'command-source'; src.textContent = c.source;
-    li.append(name, desc, src);
-    li.onmousedown = e => { e.preventDefault(); pick(i); };
-    return li;
-  }));
-  menu.hidden = false;
-  prompt.setAttribute('aria-activedescendant', 'command-' + menuIndex);
-  menu.children[menuIndex].scrollIntoView({ block: 'nearest' });
-}
-function pick(i) {
-  const { value, caret = value.length } = menuItems[i];
-  prompt.value = value;
-  prompt.setSelectionRange(caret, caret);
-  prompt.focus();
-  menuIndex = 0;
-  updateMenu(); // Show argument or subfolder suggestions straight away.
-}
-prompt.addEventListener('input', () => { menuIndex = 0; updateMenu(); });
-prompt.addEventListener('click', () => { menuIndex = 0; updateMenu(); });
+plugins.registerAction({
+  id: 'plugins',
+  title: 'Plugins',
+  description: 'List installed plugins, or run /plugins reload to reload them live',
+  keywords: ['plugin', 'reload', 'extensions', 'addons'],
+  source: 'texture',
+  accepts: ['text'],
+  run: async item => {
+    const formatPluginLine = p => {
+      const status = p.error
+        ? ` [error: ${p.error}]`
+        : pluginPendingApprovals.has(p.id)
+          ? ` [needs approval: ${pluginPendingApprovals.get(p.id).join(', ')}]`
+          : p.enabled ? '' : ' [disabled]';
+      return `${p.name} (${p.id} v${p.version})${status}`;
+    };
+    const arg = (item?.text ?? '').trim().toLowerCase();
+    if (arg === 'reload') {
+      await loadExternalPlugins();
+      const loaded = plugins.listPlugins();
+      const lines = [`Reloaded ${loaded.length} plugin${loaded.length === 1 ? '' : 's'}${pluginDirPath ? ' from ' + pluginDirPath : ''}.`];
+      for (const p of loaded) lines.push(formatPluginLine(p));
+      for (const err of pluginLoadErrors) lines.push(`Error (${err.folder}): ${err.message}`);
+      return notice(lines.join('\n'));
+    }
+    const loaded = plugins.listPlugins();
+    const lines = loaded.length
+      ? loaded.map(formatPluginLine)
+      : [`No external plugins loaded${pluginDirPath ? ' in ' + pluginDirPath : ''}.`];
+    for (const err of pluginLoadErrors) lines.push(`Error (${err.folder}): ${err.message}`);
+    notice(lines.join('\n'));
+  },
+});
+loadExternalPlugins().catch(() => {});
+const hideMenu = () => promptPicker.hide();
+const updateMenu = () => promptPicker.update();
+prompt.addEventListener('input', () => promptPicker.update());
+prompt.addEventListener('click', () => promptPicker.update());
 prompt.addEventListener('blur', hideMenu);
 prompt.addEventListener('keydown', event => {
-  if (!menu.hidden && menuItems.length) {
-    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
-      event.preventDefault();
-      menuIndex = (menuIndex + (event.key === 'ArrowDown' ? 1 : -1) + menuItems.length) % menuItems.length;
-      return updateMenu();
-    }
-    if (event.key === 'Escape') { event.preventDefault(); return hideMenu(); }
-    if (event.key === 'Tab' || (event.key === 'Enter' && !event.shiftKey && !event.isComposing && prompt.value !== menuItems[menuIndex].value)) {
-      event.preventDefault();
-      return pick(menuIndex);
-    }
-  }
+  if (promptPicker.handleKeydown(event)) return;
   // A phone's keyboard has no Shift+Enter, so there Enter starts a new line and the send button sends.
   if (event.key === 'Enter' && !event.shiftKey && !event.isComposing && !touchScreen.matches) {
     event.preventDefault();
@@ -2891,7 +3488,9 @@ let view = null, installed, catalogQuery;
 const viewTitles = { packages: 'Packages', scheduled: 'Scheduled', usage: 'Usage' };
 function showView(name) {
   if (view === name) return;
+  const previous = view;
   view = name;
+  if (previous && plugins.getBuffer(previous)?.open) plugins.closeBuffer(previous);
   if (name) closeFind(false);
   for (const other of Object.keys(viewTitles)) {
     $(other).hidden = other !== name;
@@ -2903,19 +3502,36 @@ function showView(name) {
   if ($('settings-dialog').open) $('settings-dialog').close();
   // With a keyboard the search is ready to type in; on a touch screen focusing it would pop up the keyboard unasked.
   if (name === 'packages') { closePackagePage({ focus: false }); loadInstalled(); if (!touchScreen.matches) $('installed-filter').focus(); }
-  if (name === 'usage') loadUsage();
-  if (name === 'scheduled') loadTasks();
+  else if (name && plugins.getBuffer(name) && !plugins.getBuffer(name).open) plugins.openBuffer(name);
   if (!$('device-menu').hidden) closeDeviceMenu();
   renderHistory();
   renderDevice();
   renderBranches(active && heldElsewhere(active));
 }
+plugins.registerBuffer({
+  id: 'usage',
+  title: 'Usage',
+  description: 'Show token and cost usage statistics',
+  keywords: ['cost', 'tokens', 'spend', 'stats', 'billing'],
+  source: 'texture',
+  placement: 'main',
+  mount: () => { loadUsage(); },
+  methods: {
+    refresh: {
+      description: 'Reload token and cost usage statistics',
+      call: () => loadUsage(),
+    },
+  },
+});
+plugins.on('buffer:open', ({ id, placement }) => {
+  if (placement === 'main' && id in viewTitles && view !== id) showView(id);
+});
 $('packages-nav').onclick = () => showView('packages');
 $('usage-nav').onclick = () => showView('usage');
 // Settings: a floating window over whatever is open, with Themes and Shortcuts as tabs. The gear (or its shortcut)
 // opens it and closes it again; so do Esc, the close button and a click outside it.
 const settingsDialog = $('settings-dialog');
-const settingsTabs = { themes: 'Themes', chats: 'Chats', shortcuts: 'Keyboard shortcuts', signins: 'Sign-ins' };
+const settingsTabs = { themes: 'Themes', chats: 'Chats', shortcuts: 'Keyboard shortcuts', signins: 'Sign-ins', plugins: 'Plugins' };
 let settingsTab = 'themes';
 function showSettingsTab(tab) {
   settingsTab = tab;
@@ -2928,7 +3544,7 @@ function showSettingsTab(tab) {
   $('settings-section-title').textContent = settingsTabs[tab];
   stopRecording();
   shortcutNote('');
-  if (tab === 'themes') renderThemes(); else if (tab === 'signins') renderSignins(); else if (tab === 'chats') renderChatSettings(); else renderShortcuts();
+  if (tab === 'themes') renderThemes(); else if (tab === 'signins') renderSignins(); else if (tab === 'chats') renderChatSettings(); else if (tab === 'plugins') renderPluginsSettings(); else renderShortcuts();
 }
 function openSettings(tab = settingsTab) {
   if (touchScreen.matches && tab === 'shortcuts') tab = 'themes'; // no Shortcuts tab on a touch screen (see style.css)
@@ -2950,6 +3566,204 @@ settingsDialog.addEventListener('click', event => { if (event.target === setting
 $('settings-close').onclick = () => settingsDialog.close();
 $('settings-nav').onclick = () => settingsDialog.open ? settingsDialog.close() : openSettings();
 for (const name of Object.keys(settingsTabs)) $('settings-tab-' + name).onclick = () => showSettingsTab(name);
+function pluginNote(text) {
+  const note = $('plugins-note');
+  if (note) note.textContent = text ?? '';
+}
+function renderPluginsSettings() {
+  const intro = $('plugins-intro'), list = $('plugins-list');
+  if (!list) return;
+  if (intro) {
+    intro.textContent = pluginDirPath
+      ? 'Install external plugins from a GitHub link or local folder into ' + pluginDirPath + '.'
+      : 'Install external plugins from a GitHub link or local folder.';
+  }
+  const loaded = plugins.listPlugins();
+  const rows = [];
+  for (const p of loaded) {
+    const isExternal = externalPluginIds.has(p.id);
+    const pending = pluginPendingApprovals.get(p.id) ?? [];
+    const row = document.createElement('div');
+    row.className = 'plugin-row' + (p.error ? ' plugin-row-error' : pending.length ? ' plugin-row-pending' : '');
+    const main = document.createElement('div');
+    main.className = 'plugin-row-main';
+    const head = document.createElement('div');
+    head.className = 'plugin-row-head';
+    const name = document.createElement('strong');
+    name.textContent = p.name;
+    const ver = document.createElement('span');
+    ver.className = 'muted';
+    ver.textContent = p.id + ' v' + p.version;
+    head.append(name, ver);
+    const meta = document.createElement('div');
+    meta.className = 'plugin-row-meta';
+    meta.textContent = p.description || (isExternal ? 'External sandboxed plugin' : 'Built-in plugin');
+    main.append(head, meta);
+    if (p.capabilities?.length) {
+      const caps = document.createElement('div');
+      caps.className = 'plugin-row-caps';
+      for (const cap of p.capabilities) {
+        const chip = document.createElement('span');
+        const approved = p.grantedCapabilities?.includes(cap);
+        chip.className = 'plugin-cap' + (approved ? ' granted' : ' pending');
+        chip.textContent = approved ? cap : 'needs approval: ' + cap;
+        chip.title = plugins.CAPABILITIES[cap] ?? cap;
+        caps.append(chip);
+      }
+      main.append(caps);
+    }
+    if (pending.length) {
+      const reqNote = document.createElement('div');
+      reqNote.className = 'plugin-row-meta';
+      reqNote.textContent = 'Requests: ' + pending.map(c => plugins.CAPABILITIES[c] ?? c).join(' ');
+      main.append(reqNote);
+    }
+    if (p.error) {
+      const errLine = document.createElement('div');
+      errLine.className = 'plugin-row-meta plugin-row-errtext';
+      errLine.textContent = 'Setup failed: ' + p.error;
+      main.append(errLine);
+    }
+    row.append(main);
+    const controlsWrap = document.createElement('div');
+    controlsWrap.style.cssText = 'display:flex;align-items:center;gap:6px;flex:none;';
+    if (pending.length && isExternal) {
+      const approveBtn = document.createElement('button');
+      approveBtn.type = 'button';
+      approveBtn.className = 'pkg-button primary';
+      approveBtn.textContent = 'Approve & enable';
+      approveBtn.onclick = async () => {
+        approveBtn.disabled = true;
+        pluginGrants[p.id] = [...p.capabilities];
+        savePluginGrants();
+        disabledPlugins.delete(p.id);
+        saveDisabledPlugins();
+        await loadExternalPlugins();
+        pluginNote('Approved capabilities and enabled ' + p.name + '.');
+        renderPluginsSettings();
+      };
+      controlsWrap.append(approveBtn);
+    } else {
+      const toggleBtn = document.createElement('button');
+      toggleBtn.type = 'button';
+      toggleBtn.className = 'pkg-button' + (p.enabled ? '' : ' primary');
+      toggleBtn.setAttribute('aria-pressed', String(p.enabled));
+      toggleBtn.textContent = p.enabled ? 'Disable' : 'Enable';
+      toggleBtn.onclick = () => {
+        const next = !p.enabled;
+        if (next) disabledPlugins.delete(p.id);
+        else disabledPlugins.add(p.id);
+        saveDisabledPlugins();
+        plugins.setPluginEnabled(p.id, next);
+        pluginNote((next ? 'Enabled ' : 'Disabled ') + p.name + '.');
+        renderPluginsSettings();
+      };
+      controlsWrap.append(toggleBtn);
+    }
+    if (isExternal && pi.removePlugin) {
+      const removeBtn = document.createElement('button');
+      removeBtn.type = 'button';
+      removeBtn.className = 'pkg-button';
+      removeBtn.textContent = 'Remove';
+      removeBtn.onclick = async () => {
+        removeBtn.disabled = true;
+        try {
+          await pi.removePlugin(p.id);
+          disabledPlugins.delete(p.id);
+          saveDisabledPlugins();
+          delete pluginGrants[p.id];
+          savePluginGrants();
+          await loadExternalPlugins();
+          pluginNote('Removed ' + p.name + '.');
+          renderPluginsSettings();
+        } catch (err) {
+          removeBtn.disabled = false;
+          pluginNote(cleanError(err));
+        }
+      };
+      controlsWrap.append(removeBtn);
+    }
+    row.append(controlsWrap);
+    rows.push(row);
+  }
+  for (const err of pluginLoadErrors) {
+    const row = document.createElement('div');
+    row.className = 'plugin-row plugin-row-error';
+    const main = document.createElement('div');
+    main.className = 'plugin-row-main';
+    const head = document.createElement('div');
+    head.className = 'plugin-row-head';
+    const name = document.createElement('strong');
+    name.textContent = err.folder;
+    head.append(name);
+    const meta = document.createElement('div');
+    meta.className = 'plugin-row-meta';
+    meta.textContent = err.message;
+    main.append(head, meta);
+    row.append(main);
+    rows.push(row);
+  }
+  if (!rows.length) {
+    const empty = document.createElement('p');
+    empty.className = 'muted';
+    empty.textContent = 'No plugins loaded yet.';
+    list.replaceChildren(empty);
+    return;
+  }
+  list.replaceChildren(...rows);
+}
+const pluginsInstallForm = $('plugins-install-form');
+const pluginsBrowseBtn = $('plugins-browse-btn');
+if (pluginsBrowseBtn && pi.pickPluginFolder) {
+  pluginsBrowseBtn.hidden = false;
+  pluginsBrowseBtn.onclick = async () => {
+    const folder = await pi.pickPluginFolder().catch(() => null);
+    if (!folder) return;
+    const input = $('plugins-install-path');
+    input.value = folder;
+    pluginsInstallForm?.requestSubmit();
+  };
+}
+if (pluginsInstallForm) {
+  pluginsInstallForm.onsubmit = async event => {
+    event.preventDefault();
+    const input = $('plugins-install-path'), btn = $('plugins-install-btn');
+    const sourcePath = input.value.trim();
+    if (!sourcePath) return;
+    if (!pi.installPlugin) return pluginNote('Plugin install is not available here.');
+    btn.disabled = true;
+    pluginNote('Installing…');
+    try {
+      const installed = await pi.installPlugin(sourcePath);
+      input.value = '';
+      await loadExternalPlugins();
+      const pending = pluginPendingApprovals.get(installed.id) ?? [];
+      pluginNote(pending.length
+        ? 'Installed ' + installed.name + '. Review requested capabilities below and click Approve & enable.'
+        : 'Installed ' + installed.name + ' (' + installed.id + ' v' + installed.version + ').');
+      renderPluginsSettings();
+    } catch (err) {
+      pluginNote(cleanError(err));
+    } finally {
+      btn.disabled = false;
+    }
+  };
+}
+const pluginsReloadBtn = $('plugins-reload');
+if (pluginsReloadBtn) {
+  pluginsReloadBtn.onclick = async () => {
+    pluginsReloadBtn.disabled = true;
+    try {
+      await loadExternalPlugins();
+      pluginNote('Reloaded ' + plugins.listPlugins().length + ' plugin' + (plugins.listPlugins().length === 1 ? '' : 's') + '.');
+      renderPluginsSettings();
+    } catch (err) {
+      pluginNote(cleanError(err));
+    } finally {
+      pluginsReloadBtn.disabled = false;
+    }
+  };
+}
 // Arrow keys move between the tabs, as in any tab list.
 document.querySelector('.settings-tablist').addEventListener('keydown', event => {
   if (!['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(event.key)) return;
@@ -2966,7 +3780,7 @@ document.querySelector('.settings-tablist').addEventListener('keydown', event =>
 // (they'd take over typing) are refused; F1–F12 work alone.
 const reservedKeys = new Set(['Mod+C', 'Mod+V', 'Mod+X', 'Mod+A', 'Mod+Z', 'Mod+Shift+Z', 'Mod+Y', 'Mod+Q', 'Mod+W', 'Mod+=', 'Mod+-', 'Mod+0', 'Mod+Shift+I']);
 const shortcutNote = (text, error = false) => { $('shortcut-note').textContent = text; $('shortcut-note').classList.toggle('error', error); };
-const resetIcon = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>';
+const resetIcon = textureIconHTML('rotate-ccw');
 function keysContent(keys) {
   if (!keys) { const none = document.createElement('span'); none.className = 'shortcut-none'; none.textContent = 'None'; return [none]; }
   return keyParts(keys).map(part => { const kbd = document.createElement('kbd'); kbd.textContent = part; return kbd; });
@@ -3202,15 +4016,13 @@ function button(text, className, onclick) {
 }
 // A card's actions are icons, named by their tooltip and label.
 const pkgIcons = {
-  page: '<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/>',
-  folder: '<path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/>',
-  remove: '<path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/>',
-  update: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/>',
+  page: textureIconHTML('file-text'), folder: textureIconHTML('folder'),
+  remove: textureIconHTML('trash-2'), update: textureIconHTML('download'),
 };
 function iconButton(icon, label, onclick) {
   const b = button('', 'pkg-icon ' + icon, onclick);
   b.title = label; b.setAttribute('aria-label', label); b.dataset.icon = icon;
-  b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true">' + pkgIcons[icon] + '</svg>';
+  b.innerHTML = pkgIcons[icon];
   return b;
 }
 function renderChips(all) {
@@ -3315,7 +4127,7 @@ function renderInstalled() {
   $('installed-list').replaceChildren(...(connected ? [connected] : []), ...cards);
   const updates = Object.keys(pkgUpdates).filter(source => installed.packages.some(p => p.source === source)).length;
   $('update-all').hidden = !installed.packages.length;
-  $('update-all').innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true">' + pkgIcons.update + '</svg><span class="update-label">Update all</span>'
+  $('update-all').innerHTML = pkgIcons.update + '<span class="update-label">Update all</span>'
     + (updates ? '<span class="update-count">' + updates + '</span>' : '');
   $('update-all').setAttribute('aria-label', 'Update all' + (updates ? ', ' + plural(updates, 'newer version') : ''));
   $('update-all').title = (updates ? plural(updates, 'package') + ' with a newer version on npm. ' : '') + 'Updates every installed package, from npm, git or a URL.';
@@ -3555,13 +4367,11 @@ function updatedAgo(date) {
 }
 const compactNumber = new Intl.NumberFormat(undefined, { notation: 'compact', maximumFractionDigits: 1 });
 const catalogIcons = {
-  author: '<path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>',
-  downloads: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/>',
-  updated: '<circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>',
+  author: textureIconHTML('user'), downloads: textureIconHTML('download'), updated: textureIconHTML('clock'),
 };
 function catalogLine(icon, text) {
   const p = document.createElement('p'); p.className = 'catalog-line';
-  p.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true">' + catalogIcons[icon] + '</svg>';
+  p.innerHTML = catalogIcons[icon];
   p.append(text);
   return p;
 }
@@ -4043,7 +4853,7 @@ function renderUsage() {
     where.textContent = [several && device.name, folderNames.get(tilde(s.cwd)), day(t.last), runs && 'with ' + runs + ' subagent run' + (runs === 1 ? '' : 's')].filter(Boolean).join(' · ');
     name.append(label, where);
     const open = document.createElement('button'); open.type = 'button'; open.className = 'usage-open';
-    open.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>'; // drawn, so it sits in the middle
+    open.innerHTML = textureIconHTML('arrow-right'); // drawn, so it sits in the middle
     open.setAttribute('aria-label', 'Open ' + (s.label ?? 'this chat'));
     open.disabled = !s.path || i < 0 || !device.here;
     open.title = open.disabled && device.name && !device.here ? 'This chat is on ' + device.name : 'Open this chat';
@@ -4268,7 +5078,7 @@ $('side-backdrop').onclick = () => setDrawer(false);
 {
   const side = $('sidebar');
   let drag = null;
-  const ignore = target => target.closest('textarea, input, select, .picker, .device-menu, #command-menu, dialog, .usage-chart-wrap');
+  const ignore = target => target.closest('textarea, input, select, .picker, .device-menu, .cmd-picker, #command-menu, dialog, .usage-chart-wrap');
   // Whether the touch is on something that can still scroll left (so a swipe right should scroll it, not the drawer).
   const scrolledSideways = target => { for (let el = target; el && el !== document.body; el = el.parentElement) if (el.scrollLeft > 0) return true; return false; };
   // Whether the touch is on something inside the chat that scrolls up and down itself (a long code block, a tool's
@@ -4454,7 +5264,7 @@ if (pi.appMenu && !/Mac/.test(navigator.platform)) {
   const maximize = $('window-maximize');
   const showMaximized = on => {
     maximize.title = on ? 'Restore' : 'Maximize'; maximize.setAttribute('aria-label', maximize.title);
-    maximize.querySelector('svg').innerHTML = on ? '<rect x="5.5" y="8.5" width="10" height="10" rx="2"/><path d="M8.5 5.5h8a2 2 0 0 1 2 2v8"/>' : '<rect x="6.5" y="6.5" width="11" height="11" rx="2"/>';
+    maximize.replaceChildren(textureIcon(on ? 'copy' : 'square'));
   };
   window.showMaximized = showMaximized;
   $('window-minimize').onclick = () => pi.windowControl('minimize');
@@ -4630,10 +5440,7 @@ $('login-filter').addEventListener('keydown', event => {
 // Picking a provider shows how to sign in to it: a card for the subscription (in the browser) and one for an API key.
 // Nothing starts until one is picked; then a switch above goes to the other. With only an API key, it's asked for at
 // once, as nothing leaves Texture before Save. type (Settings' Sign in again or Replace key) goes straight there.
-const choiceIcons = {
-  oauth: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M7 6.5h.01M10 6.5h.01"/>',
-  api_key: '<circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M17 6l3 3M14 9l2 2"/>',
-};
+const choiceIcons = { oauth: 'app-window', api_key: 'key-round' };
 function pickProvider(p, type) {
   if (type && p[type === 'oauth' ? 'oauth' : 'apiKey']) return startLogin(p, type);
   if (!p.oauth) return startLogin(p, 'api_key');
@@ -4641,7 +5448,7 @@ function pickProvider(p, type) {
   showLoginFlow(p, null);
   login.type = null;
   const card = (t, title, line) => loginEl('button', { type: 'button', className: 'login-choice', title: t === 'oauth' ? p.oauth : p.apiKey, onclick: () => startLogin(p, t) },
-    loginEl('span', { className: 'login-choice-icon', innerHTML: '<svg viewBox="0 0 24 24" aria-hidden="true">' + choiceIcons[t] + '</svg>' }),
+    loginEl('span', { className: 'login-choice-icon', innerHTML: textureIconHTML(choiceIcons[t]) }),
     loginEl('span', { className: 'login-choice-text' }, loginEl('strong', { textContent: title }), loginEl('span', { textContent: line })));
   const cards = loginEl('div', { className: 'login-choices' }, card('oauth', 'Sign in', 'With your account, in the browser'), p.apiKey ? card('api_key', 'API key', 'Paste a key') : null);
   loginBody().append(cards);
@@ -4741,7 +5548,7 @@ function loginEvent(record) {
   else if (record.done) {
     login.running = false;
     if (login.provider.connector) { const { connector } = login.provider; loginDialog.close(); return connectorSignedIn(connector); }
-    argCache.clear(); // model lists change
+    promptPicker.clearCache(); // model lists change
     const name = login.provider.name;
     const setup = login.setup, device = login.device;
     const signedIn = added => textureWelcome.signedIn({ name, added, settings: replyLimitRow(device), onStart: () => { textureWelcome.close(); activate(createChat({ device })); /* with its own Pi, which knows of the sign-in */ }, onMore: () => setup ? setUpModel() : (textureWelcome.close(), openLogin('login', '', device)) });
@@ -4757,7 +5564,7 @@ function loginEvent(record) {
     else if (active) {
       const line = item('Texture', 'notice');
       line.classList.add('login-notice');
-      line.append(loginEl('span', { className: 'login-ok', innerHTML: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>' }),
+      line.append(loginEl('span', { className: 'login-ok', innerHTML: textureIconHTML('check') }),
         'Signed in to ' + name, ' ',
         linkButton('New chat', () => $('new').click()));
     }
@@ -4823,7 +5630,7 @@ async function logoutProvider(p, device) {
   if (!confirm('Sign out of ' + p.name + '? Pi forgets its ' + (p.signedIn === 'oauth' ? 'sign-in' : 'API key') + '; new chats can’t use its models until you sign in again.')) return false;
   try {
     await pkgCallOn(device, 'logout', p.id);
-    argCache.clear();
+    promptPicker.clearCache();
     p.signedIn = null;
     return true;
   } catch (err) { alert(cleanError(err)); return false; }
@@ -4977,7 +5784,7 @@ function onEvent(event) {
     pending.clear();
     const was = { cwd: $('cwd').title, folder: $('cwd').textContent };
     $('cwd').textContent = event.folder ?? event.cwd; $('cwd').title = event.cwd;
-    piCommands = []; argCache.clear(); hideMenu();
+    piCommands = []; promptPicker.clearCache(); hideMenu();
     // The list stays while it reloads, its folders regrouped around the new one.
     for (const s of sessions) {
       if (s.device === 'local') { if (s.cwd) s.here = s.cwd === event.cwd; continue; }
@@ -4994,7 +5801,16 @@ function onEvent(event) {
   }
   if (event.type === 'texture_resync') return void resync(event.device);
   if (event.type === 'texture_handoff') return setHandoff(event.text);
-  if (event.type === 'texture_browser') return window.browserPane?.draw(event);
+  if (event.type === 'texture_browser') {
+    lastBrowserState = event;
+    if (event.open) {
+      for (const id of browserViewBuffers) {
+        const buf = plugins.getBuffer(id);
+        if (buf && !buf.open) { plugins.openBuffer(id); break; }
+      }
+    }
+    return plugins.emit('browser:state', event);
+  }
   if (event.type === 'texture_menu') return menuAction(event.action);
   if (event.type === 'texture_window') return window.showMaximized?.(event.maximized);
   if (event.type === 'texture_devices') return void loadDevices();
@@ -5053,7 +5869,7 @@ function onEvent(event) {
       chat.busy = false;
       dropWaiting(chat); endWork(chat);
       finishedPing(chat);
-      argCache.delete('files'); argCache.delete('fork');
+      promptPicker.deleteCache('files'); promptPicker.deleteCache('fork');
       if (chat !== active) {
         if (chat.sessionFile) unread.add(chat.sessionFile);
         if (!keepsPi(chat)) closeChat(chat);
@@ -5174,6 +5990,10 @@ function onEvent(event) {
       break;
     case 'extension_error': error(event.error, chat); break;
     case 'extension_ui_request':
+      if (event.method === 'input' && event.title === 'texture:call_buffer') {
+        answerCallBuffer(chat, event);
+        break;
+      }
       if (['select', 'confirm', 'input', 'editor'].includes(event.method)) {
         dialogs.push({ ...event, deadline: event.timeout ? Date.now() + event.timeout : undefined });
         showDialog();

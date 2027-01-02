@@ -29,6 +29,7 @@
           # Tools available in every shell.
           commonPackages = [
             pkgs.nodejs
+            pkgs.nodemon # npm run dev: restarts Electron when main-process files change
             pi.packages.${system}.default
           ];
 

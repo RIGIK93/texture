@@ -1,17 +1,11 @@
 // Queued messages: what you send while Pi works waits above the message box and goes out in order as Pi finishes.
 // The backend holds the queue (queue.cjs) and tells every client about it (texture_queue); this shows it.
 // chat.queue: { held, items: [{ id, text, images, going, branch }], summing }. held: it waits for you, after Stop or a failed reply.
-const queueIcons = {
-  branch: '<path d="M21 12h-8"/><path d="M21 6H8"/><path d="M21 18h-8"/><path d="M3 6v4c0 1.1.9 2 2 2h3"/><path d="M3 10v6c0 1.1.9 2 2 2h3"/>',
-  waiting: '<path d="M12 6v6l4 2"/><circle cx="12" cy="12" r="10"/>',
-  held: '<rect x="14" y="4" width="4" height="16" rx="1"/><rect x="6" y="4" width="4" height="16" rx="1"/>',
-  image: '<rect width="18" height="18" x="3" y="3" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21"/>',
-  steer: '<path d="m15 10 5 5-5 5"/><path d="M4 4v7a4 4 0 0 0 4 4h12"/>',
-  send: '<path d="m5 12 7-7 7 7"/><path d="M12 19V5"/>',
-  edit: '<path d="M21.2 6.8a2.8 2.8 0 0 0-4-4L3.8 16.2 2 22l5.8-1.8z"/>',
-  remove: '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
+const queueIconNames = {
+  branch: 'list-tree', waiting: 'clock', held: 'pause', image: 'image',
+  steer: 'corner-down-right', send: 'arrow-up', edit: 'pencil', remove: 'x',
 };
-const queueIcon = name => '<svg viewBox="0 0 24 24" aria-hidden="true">' + queueIcons[name] + '</svg>';
+const queueIcon = name => textureIconHTML(queueIconNames[name] ?? name);
 // Commands that change the session Pi is working in.
 const notWhileWorking = new Set(['compact', 'clone']);
 

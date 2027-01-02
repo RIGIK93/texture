@@ -169,7 +169,7 @@ window.textureWelcome = (() => {
     detail = el('p', { textContent: 'Just a moment.' });
     rows = steps.map(step => {
       const row = el('li', {}, el('span', { textContent: step.name }), el('small'));
-      row.insertAdjacentHTML('afterbegin', '<svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M6.5 10.2l2.4 2.4 4.6-5"/></svg>');
+      row.insertAdjacentHTML('afterbegin', textureIconHTML('circle-check'));
       return row;
     });
     show('install', el('div', { className: 'setup-head' }, title, detail), el('ol', { className: 'setup-steps' }, ...rows),

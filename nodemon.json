@@ -1,0 +1,7 @@
+{
+  "watch": ["*.cjs", "*.mjs", "pi/*.mjs", "package.json"],
+  "ignore": ["node_modules", "dist", "www", "android", "tools"],
+  "delay": "200ms",
+  "signal": "SIGTERM",
+  "exec": "electron ."
+}

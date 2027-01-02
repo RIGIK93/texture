@@ -22,8 +22,8 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 # Optional packages are left out: the only one is a 36 MB drawing library PDF.js uses outside a browser.
 RUN npm ci --omit=dev --omit=optional --ignore-scripts && npm cache clean --force
-COPY backend.cjs queue.cjs branches.cjs schedule.cjs schedule-tool.cjs schedule-times.js scheduled.js files.cjs file-view.js registry.cjs server.cjs sync.cjs pisetup.cjs devices.cjs handoff.cjs hub.cjs web-files.cjs web.js welcome.js packages.mjs login.mjs mcp.mjs message-queue.js todo-list.js monitors.js branches.js renderer.js connector-picks.js connectors.js starter-set.js reply-limit.js file-cards.js browser-pane.js provider-icons.js index.html style.css icon.png icon.svg ./
-COPY pi/visualize.mjs pi/schedule.mjs pi/browser.mjs pi/limit.mjs pi/monitor.mjs pi/branches.mjs ./pi/
+COPY backend.cjs queue.cjs branches.cjs schedule.cjs schedule-tool.cjs schedule-times.js scheduled.js files.cjs plugins-store.cjs file-view.js registry.cjs server.cjs sync.cjs pisetup.cjs devices.cjs handoff.cjs hub.cjs web-files.cjs web.js welcome.js packages.mjs login.mjs mcp.mjs icons.js message-queue.js todo-list.js monitors.js branches.js prompt-picker.js plugins.js renderer.js connector-picks.js connectors.js starter-set.js reply-limit.js file-cards.js provider-icons.js index.html style.css icon.png icon.svg ./
+COPY pi/visualize.mjs pi/schedule.mjs pi/browser.mjs pi/limit.mjs pi/monitor.mjs pi/buffers.mjs pi/branches.mjs ./pi/
 
 # Everything that should survive a redeploy lives in the home folder: projects, Pi's settings, keys and chats,
 # and the server's access key. Mount a persistent volume at /home/node.

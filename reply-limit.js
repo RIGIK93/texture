@@ -15,7 +15,7 @@ function readReplyLimit(text) {
 function chatSettingRow(name, about, control, ...after) {
   control.id = 'chat-setting-' + Math.random().toString(36).slice(2);
   const bubble = loginEl('div', { id: control.id + '-about', className: 'info-bubble', popover: 'auto', textContent: about });
-  const info = loginEl('button', { type: 'button', className: 'info-button', innerHTML: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8v.01"/></svg>' });
+  const info = loginEl('button', { type: 'button', className: 'info-button', innerHTML: textureIconHTML('info') });
   info.setAttribute('aria-label', 'About “' + name + '”');
   info.popoverTargetElement = bubble;
   bubble.addEventListener('beforetoggle', event => { if (event.newState === 'open') requestAnimationFrame(place); });

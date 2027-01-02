@@ -517,7 +517,7 @@
   }
   // The browser beside the chat: opens with its button, takes an address, steps aside for an open file, and closes.
   {
-    const toggle = document.querySelector('#browser-toggle'), pane = browserPane.el, bar = () => document.querySelector('#window-controls').closest('aside');
+    const toggle = document.querySelector('#browser-toggle'), pane = document.querySelector('#browser-pane'), bar = () => document.querySelector('#window-controls').closest('aside');
     toggle.click();
     await until(() => !pane.hidden && toggle.getAttribute('aria-pressed') === 'true' && bar() === pane, 'The browser did not open');
     const address = pane.querySelector('input'), problem = pane.querySelector('.browser-problem');

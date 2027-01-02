@@ -14,11 +14,7 @@ const todoReaders = {
       .map(t => ({ text: t.subject, state: states[t.status], now: typeof t.activeForm === 'string' ? t.activeForm : '' }));
   },
 };
-const todoIcons = {
-  todo: '<circle cx="12" cy="12" r="9"/>',
-  doing: '<circle cx="12" cy="12" r="9"/><circle class="todo-dot" cx="12" cy="12" r="4"/>',
-  done: '<circle cx="12" cy="12" r="9"/><path d="m8.5 12.5 2.5 2.5 4.5-5"/>',
-};
+const todoIcons = { todo: 'circle', doing: 'circle-dot', done: 'circle-check' };
 const todoWords = { todo: 'To do', doing: 'In progress', done: 'Done' };
 
 // A tool ended: when it keeps a to-do list, the chat has the new one.
@@ -46,10 +42,8 @@ function renderTodos(chat = active) {
   chat.todoBox.shown = shown;
   const box = chat.todoBox.el;
   const icon = state => {
-    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-    svg.setAttribute('viewBox', '0 0 24 24'); svg.setAttribute('class', 'todo-' + state);
-    svg.setAttribute('role', 'img'); svg.setAttribute('aria-label', todoWords[state]);
-    svg.innerHTML = todoIcons[state];
+    const svg = textureIcon(todoIcons[state], { class: 'todo-' + state, role: 'img', 'aria-label': todoWords[state] });
+    if (state === 'doing') svg.querySelector('circle[r="1"]')?.classList.add('todo-dot');
     return svg;
   };
   const text = words => Object.assign(document.createElement('span'), { className: 'todo-text', textContent: words, title: words });
